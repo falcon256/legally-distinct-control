@@ -1524,8 +1524,6 @@ internal sealed partial class CommanderSupplyHeliService : ICommanderActivate, I
         Vector3 cameraPosition = camera != null ? camera.transform.position : Vector3.zero;
         foreach (Airbase airbase in hq.GetAirbases())
         {
-            // Only fields that can launch it now (user's rule, 2026-11-06): a busy one listed as WAIT
-            // took the order and then sat on it.
             if (!IsCompatibleAirbase(airbase, hq, aircraft.Definition)
                 || !IsFreeAirbase(airbase, hq, aircraft.Definition))
             {
