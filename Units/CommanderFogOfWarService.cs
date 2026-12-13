@@ -26,6 +26,9 @@ internal sealed class CommanderFogOfWarService : ICommanderTickPersistent, IComm
 
     private static readonly HashSet<Unit> Hidden = new();
 
+    /// <summary>Enemy buildings the local side has had in sight at least once.</summary>
+    private static readonly HashSet<Unit> SeenBuildings = new();
+
     // A hidden light's own mask, put back on reveal.
     private static readonly Dictionary<Light, int> LightMasks = new();
     private static readonly List<Renderer> Renderers = new();
@@ -36,19 +39,25 @@ internal sealed class CommanderFogOfWarService : ICommanderTickPersistent, IComm
     private static readonly Dictionary<Unit, float> FreshUntil = new();
     private static readonly List<Unit> FreshScratch = new();
 
+    private readonly CommanderFogShroud shroud = new();
+    private FactionHQ? shroudHq;
     private float nextAt;
 
     public void ResetSession()
     {
         // The scene is gone with its units; nothing to restore.
         Hidden.Clear();
+        SeenBuildings.Clear();
         LightMasks.Clear();
         FreshUntil.Clear();
+        shroud.ResetSession();
+        shroudHq = null;
     }
 
     public void TickPersistent()
     {
         TickFresh();
+        shroud.Tick(shroudHq);
         if (!CommanderScheduler.IsDue(ref nextAt, IntervalSeconds))
         {
             return;
@@ -56,6 +65,7 @@ internal sealed class CommanderFogOfWarService : ICommanderTickPersistent, IComm
 
         bool on = CommanderSettings.FogOfWar && CommanderMapSettings.InMatch;
         FactionHQ? local = GameManager.GetLocalHQ(out FactionHQ hq) ? hq : null;
+        shroudHq = on ? local : null;
         if (!on || local == null)
         {
             // Off, or a spectator with no side: everything is drawn.
@@ -88,6 +98,7 @@ internal sealed class CommanderFogOfWarService : ICommanderTickPersistent, IComm
         // A unit that left the registry (despawned) is dropped without touching it.
         // A destroyed light's mask entry stays until ResetSession; prune here if matches run very long.
         Hidden.RemoveWhere(unit => unit == null);
+        SeenBuildings.RemoveWhere(unit => unit == null);
     }
 
     /// <summary>A unit just spawned: hidden before its first frame is drawn, not at the next tick.</summary>
@@ -118,6 +129,18 @@ internal sealed class CommanderFogOfWarService : ICommanderTickPersistent, IComm
     /// <summary>Whether the local faction has this enemy unit on its radar, for the hostile pickers too.</summary>
     internal static bool HasSeen(Unit unit, FactionHQ local)
     {
+        // A building is remembered only once your own eyes (the ground shroud's sight) fell on it while
+        // it stood: one built on dimmed ground after you left, or one radar alone picked up, stays hidden.
+        if (unit is Building && CommanderFogShroud.TryIsInSight(unit.GlobalPosition(), out bool inSight))
+        {
+            if (inSight)
+            {
+                SeenBuildings.Add(unit);
+            }
+
+            return SeenBuildings.Contains(unit);
+        }
+
         TrackingInfo? tracking = local.GetTrackingData(unit.persistentID);
         return tracking != null
             && (unit is Building || Time.timeSinceLevelLoad - tracking.lastSpottedTime <= MobileMemorySeconds);

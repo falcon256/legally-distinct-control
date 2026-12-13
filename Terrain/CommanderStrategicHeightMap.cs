@@ -10,8 +10,9 @@ namespace GroundControlRts;
 
 internal sealed class CommanderStrategicHeightMap
 {
-    private const float TargetMetersPerPixel = 20f;
     private const int MaximumResolution = 4096;
+
+    private readonly float targetMetersPerPixel;
 
     private ushort[]? heights;
     private RenderTexture? target;
@@ -20,6 +21,11 @@ internal sealed class CommanderStrategicHeightMap
     private float heightRange;
     private int generation;
     private float startedAt;
+
+    internal CommanderStrategicHeightMap(float metersPerPixel = 20f)
+    {
+        targetMetersPerPixel = metersPerPixel;
+    }
 
     internal bool IsReady => heights != null;
 
@@ -59,10 +65,10 @@ internal sealed class CommanderStrategicHeightMap
         heightRange = Mathf.Max(1f, source.height.GetRange());
         int limit = Mathf.Min(MaximumResolution, Mathf.Max(1, SystemInfo.maxTextureSize));
         ResolutionX = Mathf.Min(
-            Mathf.NextPowerOfTwo(Mathf.CeilToInt(mapSize.x / TargetMetersPerPixel)),
+            Mathf.NextPowerOfTwo(Mathf.CeilToInt(mapSize.x / targetMetersPerPixel)),
             limit);
         ResolutionY = Mathf.Min(
-            Mathf.NextPowerOfTwo(Mathf.CeilToInt(mapSize.y / TargetMetersPerPixel)),
+            Mathf.NextPowerOfTwo(Mathf.CeilToInt(mapSize.y / targetMetersPerPixel)),
             limit);
 
         List<TerrainHeightMap.Entry> providers = new();

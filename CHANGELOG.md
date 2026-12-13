@@ -1,5 +1,13 @@
 ﻿# Changelog
 
+## Unreleased
+
+### Added
+
+- Fog of war now shades the ground in the RTS view Radar still shows enemy contacts but does not lift the shade.
+-  fog of war on, scenery on ground your side has never seen is not drawn, enemy buildings show only once your units have had them in sight, and the camera stays above the shade.
+- An Eyeball Mk.II in flight clears the fog of war shade around it as far as it can see.
+
 ## 1.0.0.5
 
 ### Added

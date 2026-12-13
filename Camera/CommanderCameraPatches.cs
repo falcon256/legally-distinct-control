@@ -355,7 +355,10 @@ internal static class CommanderCameraPatches
             WheelZoom(cam, aboveGround);
             LookInput(cam, ref __state);
             lastGroundHeight = GroundHeightBelow(cam.transform.position);
-            ClampToGround(cam, lastGroundHeight);
+
+            // Under fog of war the camera stays above the shade over ground its side cannot see now.
+            float shroud = CommanderFogShroud.CameraFloor(cam.transform.position) - CommanderCameraTuning.HardGroundClearance;
+            ClampToGround(cam, Mathf.Max(lastGroundHeight, shroud));
 
             __state.ReportedVelocity = customVelocity;
         }
