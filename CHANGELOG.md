@@ -8,6 +8,10 @@
 -  fog of war on, scenery on ground your side has never seen is not drawn, enemy buildings show only once your units have had them in sight, and the camera stays above the shade.
 - An Eyeball Mk.II in flight clears the fog of war shade around it as far as it can see.
 
+### Fixed
+
+- Slow aircraft such as the Compass now climb to the altitude you set instead of levelling off at a few hundred metres.
+
 ## 1.0.0.5
 
 ### Added

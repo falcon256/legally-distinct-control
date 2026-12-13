@@ -498,13 +498,15 @@ internal sealed partial class CommanderAirCommandService
     }
 
     /// <summary>
-    /// Half as fast again as the airframe's own takeoff speed: a stall margin, read off its asset
-    /// data so it scales with the aircraft. 0 (never governed) for anything that has none.
+    /// A fifth over the airframe's own takeoff speed: a stall margin, read off its asset data so it
+    /// scales with the aircraft. 0 (never governed) for anything that has none. It was 1.5x, which
+    /// for a Compass (takeoff 75 m/s) is 112 m/s, more than it can hold climbing above a few hundred
+    /// metres: it levelled off at ~600 m with 12000 m ordered and never climbed again (2026-12-13).
     /// </summary>
     internal static float GetSafeClimbSpeed(UnitDefinition? definition)
     {
         return definition is AircraftDefinition aircraft && aircraft.aircraftParameters != null
-            ? Mathf.Max(0f, aircraft.aircraftParameters.takeoffSpeed * 1.5f)
+            ? Mathf.Max(0f, aircraft.aircraftParameters.takeoffSpeed * 1.2f)
             : 0f;
     }
 
