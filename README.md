@@ -1,4 +1,7 @@
-﻿# legally-distinct-control
+# legally-distinct-control
+
+> [!WARNING]
+> **Experimental update for Nuclear Option 0.35.** Expect differences from the original mod. Some features may be missing or behave differently.
 
 An unofficial, non-commercial RTS command mod for **Nuclear Option 0.35**, based on Ground Control (RTS) by simonsimme and contributors. See the [original repository](https://github.com/simonsimme/Ground-Controll-RTS) and the [license](LICENSE).
 
