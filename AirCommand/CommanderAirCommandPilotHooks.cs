@@ -688,6 +688,86 @@ internal sealed partial class CommanderAirCommandService
         altitudeHold = Mathf.Max(aircraft.GetAircraftParameters().minimumRadarAlt, Mathf.Min(altitude, MaxHeloAltitudeMeters));
     }
 
+    private static readonly FieldInfo? RadarEvadeModeField =
+        HarmonyLib.AccessTools.Field(typeof(AIPilotCombatModes), "evadeMode");
+
+    // Command a flight path, not a height in the terrain follower. The game pulls
+    // that height back toward 100 m on slow aircraft, even with a 12 km order.
+    internal static float RadarFlightSlope(float error, float forwardSpeed, float takeoff, float landing)
+    {
+        float minimum = Mathf.Max(1f, Mathf.Max(takeoff, landing * 1.1f));
+        float margin = Mathf.Clamp01((forwardSpeed / minimum - 1f) / 0.4f);
+        return Mathf.Clamp(error / 4500f, -0.10f, 0.14f * margin);
+    }
+
+    internal static void ApplyRadarCruise(
+        AutopilotPlane autopilot, ref GlobalPosition destination, ref float altitudeHold,
+        ref bool aimVelocity, ref float bankAllowed, ref bool followTerrain)
+    {
+        Aircraft? aircraft = autopilot.aircraft;
+        if (Instance == null || aircraft == null || aircraft.Player != null || aircraft.disabled
+            || aircraft.rb == null || aircraft.pilots == null || aircraft.pilots.Length == 0
+            || aircraft.pilots[0]?.currentState is not AIPilotCombatModes state
+            || !Instance.missions.TryGetValue(aircraft, out AirMission mission)
+            || mission.Mode != AirCommandMode.AwacsJammer || mission.TargetAltitude <= 0f
+            || mission.Returning || mission.LandingBase != null || mission.EscortTarget != null
+            || AttackModeField == null || RadarEvadeModeField == null
+            || Convert.ToInt32(RadarEvadeModeField.GetValue(state), CultureInfo.InvariantCulture) != 0)
+        {
+            return;
+        }
+
+        // Only transit, patrol and electronic warfare. Leave weapon runs to the pilot.
+        string? mode = AttackModeField.GetValue(state)?.ToString();
+        if (mode is not ("FlyingToTarget" or "NoTarget" or "Jammer"))
+        {
+            return;
+        }
+
+        AircraftParameters parameters = aircraft.GetAircraftParameters();
+        GlobalPosition here = aircraft.GlobalPosition();
+        Vector3 velocity = aircraft.rb.linearVelocity;
+        LevelInfo? level = NetworkSceneSingleton<LevelInfo>.i;
+        if (level != null)
+        {
+            velocity -= level.GetWind(here);
+        }
+
+        float speed = Vector3.Dot(aircraft.transform.forward, velocity);
+        float target = Mathf.Max(mission.TargetAltitude, parameters.minimumRadarAlt);
+        float error = target - aircraft.radarAlt;
+        float slope = RadarFlightSlope(error, speed, parameters.takeoffSpeed, parameters.landingSpeed);
+        Vector3 leg = destination - here;
+        leg.y = 0f;
+        if (leg.sqrMagnitude < 1f)
+        {
+            leg = aircraft.transform.forward;
+            leg.y = 0f;
+        }
+
+        // Extend the bearing through the station so even a very short leg gives
+        // the same pitch command. Never change the mission's stored map point.
+        float distance = Mathf.Max(2000f, leg.magnitude);
+        destination = here + leg.normalized * distance + Vector3.up * (distance * slope);
+        followTerrain = false;
+        aimVelocity = true;
+        bankAllowed = Mathf.Min(bankAllowed, 35f);
+        altitudeHold = parameters.minimumRadarAlt;
+        if (error > 20f)
+        {
+            ControlInputs inputs = aircraft.GetInputs();
+            inputs.throttle = Mathf.Max(inputs.throttle, Mathf.Lerp(parameters.cruiseThrottle, 1f, error / 150f));
+        }
+
+        if (Time.time >= mission.NextRadarFlightLog)
+        {
+            mission.NextRadarFlightLog = Time.time + 30f;
+            CommanderPlugin.Log.LogInfo($"Radar patrol {CommanderGameAccess.GetUnitLabel(aircraft)}: {mode}, "
+                + $"order {target:0} m, actual {aircraft.radarAlt:0} m AGL, airspeed {speed:0} m/s, "
+                + $"climb {aircraft.rb.linearVelocity.y:0.0} m/s, slope {slope:0.000}, throttle {aircraft.GetInputs().throttle:0.00}.");
+        }
+    }
+
     /// <summary>
     /// Flies an ordered cruise height on the destination's height, not by terrain following. With
     /// <c>followTerrain</c> on (left over from any attack mode), <c>AutopilotPlane.AutoAim</c> scales
@@ -985,6 +1065,15 @@ internal sealed partial class CommanderAirCommandService
             {
                 failed = true;
             }
+        }
+
+        // Mercator regression: 100 m/s is below the old 120 m/s gate.
+        if (RadarFlightSlope(11900f, 100f, 80f, 75f) <= 0f
+            || RadarFlightSlope(11900f, 75f, 80f, 75f) != 0f
+            || RadarFlightSlope(0f, 120f, 80f, 75f) != 0f
+            || RadarFlightSlope(-500f, 120f, 80f, 75f) >= 0f)
+        {
+            failed = true;
         }
 
         // A cruise climb is the same pitch at any distance: a far point must not flatten it out.

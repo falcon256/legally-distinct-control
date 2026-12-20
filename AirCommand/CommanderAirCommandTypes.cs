@@ -275,6 +275,8 @@ internal sealed partial class CommanderAirCommandService
         /// <summary>Cruise floor in metres, 0 for the base game's own choice. Settable in flight.</summary>
         internal float TargetAltitude { get; set; }
 
+        internal float NextRadarFlightLog { get; set; }
+
         /// <summary>Shoot incoming missiles as well as aircraft. Always on for an escort.</summary>
         internal bool TargetOrdnance { get; set; }
 

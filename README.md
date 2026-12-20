@@ -9,7 +9,7 @@ An unofficial, non-commercial RTS command mod for **Nuclear Option 0.35**, based
 
 1. Install BepInEx 5 for Nuclear Option and close the game.
 2. Move any existing GroundControlRts plugin out of `BepInEx/plugins`. Both builds use the same plugin identifier and configuration. Back up any edits to the bundled missions before starting the game.
-3. Extract the [preview archive](https://github.com/falcon256/legally-distinct-control/releases/tag/v1.0.0.6-preview) into `BepInEx/plugins`. Keep the DLL and mission JSON files together.
+3. Extract the [preview archive](https://github.com/falcon256/legally-distinct-control/releases/tag/v1.0.0.7-preview) into `BepInEx/plugins`. Keep the DLL and mission JSON files together.
 4. Start Nuclear Option. Select **legally-distinct-control Inland** or a supported mission and press **F8** to command.
 
 ## Command a transport

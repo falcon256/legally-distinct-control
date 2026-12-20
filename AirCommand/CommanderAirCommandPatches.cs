@@ -500,6 +500,7 @@ internal static class CommanderAirCommandPatches
         ref float bankAllowed,
         ref bool followTerrain)
     {
+        CommanderAirCommandService.ApplyRadarCruise(__instance, ref __0, ref altitudeHold, ref aimVelocity, ref bankAllowed, ref followTerrain);
         CommanderAirCommandService.ApplyFlare(__instance, ref __0, ref altitudeHold, aimVelocity, ref bankAllowed);
         CommanderAirTerrainGuard.Apply(__instance, ref __0, ref aimVelocity, ref ignoreCollisions, ref effort, ref bankAllowed, ref followTerrain);
     }

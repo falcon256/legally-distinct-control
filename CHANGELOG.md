@@ -1,5 +1,9 @@
 ﻿# Changelog
 
+## legally-distinct-control 1.0.0.7 preview
+
+- Fixed-wing RADAR patrols now apply ordered altitude during transit, loiter and jamming. Climb power increases as needed, and pitch adjusts to forward airspeed. Terrain recovery, landing and missile evasion retain priority.
+
 ## legally-distinct-control 1.0.0.6 preview
 
 - Updated game integration for Nuclear Option 0.35.
