@@ -1,5 +1,9 @@
 ﻿# Changelog
 
+## legally-distinct-control 1.0.0.9 preview
+
+- Place each new ship's physics body and model together at the validated launch point for players, multiplayer guests and AI. Limit hull pivot heights to 0-15 m above global sea level.
+
 ## legally-distinct-control 1.0.0.8 preview
 
 - Added Islands with two opposing home bases, seven capturable neutral airfields and a victory objective for each faction.

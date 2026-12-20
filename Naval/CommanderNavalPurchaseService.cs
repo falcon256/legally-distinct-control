@@ -465,7 +465,7 @@ internal sealed class CommanderNavalPurchaseService : ICommanderActivate, IComma
 
         try
         {
-            ship = spawner.SpawnShip(definition.unitPrefab, spawnPosition, rotation, hq, NewShipName(definition), 1f, holdPosition: false);
+            ship = LaunchShip(spawner, definition, spawnPosition, rotation, hq);
         }
         catch (Exception exception)
         {
@@ -722,15 +722,58 @@ internal sealed class CommanderNavalPurchaseService : ICommanderActivate, IComma
         return $"GC_{definition.jsonKey}_{System.Guid.NewGuid():N}";
     }
 
+    // SpawnShip instantiates at the prefab origin and writes only the Transform.
+    // Interpolated bodies can still be there when physics takes over. Place the
+    // hull explicitly before another queued launch checks for occupied water.
+    private static Ship? LaunchShip(
+        Spawner spawner, ShipDefinition definition, GlobalPosition position, Quaternion rotation, FactionHQ hq)
+    {
+        Ship? ship = spawner.SpawnShip(definition.unitPrefab, position, rotation, hq, NewShipName(definition), 1f, holdPosition: false);
+        if (ship == null)
+        {
+            return null;
+        }
+
+        Vector3 target = position.ToLocalPosition();
+        Rigidbody? body = ship.rb;
+        if (body == null)
+        {
+            ship.transform.SetPositionAndRotation(target, rotation);
+            CommanderPlugin.Log.LogWarning($"Naval launch {definition.jsonKey} has no hull rigidbody.");
+            return ship;
+        }
+
+        CommanderPlugin.Log.LogInfo(
+            $"Naval launch {definition.jsonKey}: target {position.x:F1},{position.y:F1},{position.z:F1}, "
+            + $"model error {Vector3.Distance(ship.transform.position, target):F1} m, body error {Vector3.Distance(body.position, target):F1} m.");
+        ship.transform.SetPositionAndRotation(target, rotation);
+        body.position = target;
+        body.rotation = rotation;
+        if (!body.isKinematic)
+        {
+            body.linearVelocity = Vector3.zero;
+            body.angularVelocity = Vector3.zero;
+        }
+
+        return ship;
+    }
+
+    private static GlobalPosition Waterline(GlobalPosition point, float offset)
+    {
+        // Stock hull pivots are about 2-10 m above global sea level. Never
+        // inherit camera, terrain or waypoint altitude from a launch candidate.
+        point.y = float.IsNaN(offset) ? 0f : Mathf.Clamp(offset, 0f, 15f);
+        return point;
+    }
+
     private static bool TryValidateEntry(
         ShipDefinition definition,
         GlobalPosition seaLanePoint,
         Quaternion rotation,
         out GlobalPosition spawnPosition)
     {
-        Vector3 localPosition = seaLanePoint.ToLocalPosition();
-        localPosition.y = Datum.LocalSeaY + definition.spawnOffset.y;
-        spawnPosition = localPosition.ToGlobalPosition();
+        spawnPosition = Waterline(seaLanePoint, definition.spawnOffset.y);
+        Vector3 localPosition = spawnPosition.ToLocalPosition();
 
         float requiredDepth = Mathf.Max(8f, definition.height * 0.2f);
         Vector3 depthRayOrigin = new(localPosition.x, Datum.LocalSeaY + 5f, localPosition.z);
@@ -1017,14 +1060,7 @@ internal sealed class CommanderNavalPurchaseService : ICommanderActivate, IComma
         Ship? ship;
         try
         {
-            ship = spawner.SpawnShip(
-                definition.unitPrefab,
-                spawnPosition,
-                rotation,
-                hq,
-                NewShipName(definition),
-                1f,
-                holdPosition: false);
+            ship = LaunchShip(spawner, definition, spawnPosition, rotation, hq);
         }
         catch (Exception exception)
         {
