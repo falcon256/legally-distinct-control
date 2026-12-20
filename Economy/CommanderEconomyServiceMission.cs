@@ -90,8 +90,7 @@ internal sealed partial class CommanderEconomyService
         List<BuildingDefinition>? buildings = Encyclopedia.i?.buildings;
         for (int i = 0; buildings != null && i < buildings.Count; i++)
         {
-            Factory? factory = buildings[i]?.unitPrefab == null ? null : buildings[i].unitPrefab.GetComponentInChildren<Factory>(true);
-            if (factory != null && factory.factoryType == Factory.FactoryType.Nukes)
+            if (IsEnrichmentPlant(buildings[i]))
             {
                 return buildings[i];
             }

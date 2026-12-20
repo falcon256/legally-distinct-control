@@ -1182,7 +1182,7 @@ internal sealed partial class CommanderEconomyService
     }
 
     /// <summary>
-    /// Files a newly built hangar or landing pad under the nearest airfield its faction holds.
+    /// Files a newly built hangar, landing pad or warhead bunker under the nearest airfield its faction holds.
     /// </summary>
     /// <remarks>
     /// The base game only calls <c>Airbase.AddBuilding</c> for mission-authored buildings. Unlinked, a
@@ -1190,9 +1190,15 @@ internal sealed partial class CommanderEconomyService
     /// departure list has no row for it, and launches fall back to <c>Airbase.TrySpawnAircraft</c>
     /// which picks its own doors. Linking it also adds it to the field's aircraft list.
     /// </remarks>
-    private static void AttachHangarToNearestAirbase(FactionHQ hq, Unit spawned)
+    private static void AttachFacilityToNearestAirbase(FactionHQ hq, Unit spawned)
     {
-        if (spawned is not Building building || building.GetComponentInChildren<Hangar>(true) == null)
+        if (spawned is not Building building || building.Networkairbase != null)
+        {
+            return;
+        }
+
+        bool hangar = building.GetComponentInChildren<Hangar>(true) != null;
+        if (!hangar && !building.TryGetComponent<WarheadStorage>(out _))
         {
             return;
         }
@@ -1218,13 +1224,16 @@ internal sealed partial class CommanderEconomyService
         if (nearest == null)
         {
             CommanderPlugin.Log.LogWarning(
-                $"{spawned.name} carries a hangar but its faction holds no airbase to file it under; "
-                + "aircraft cannot be spawned from it.");
+                $"{spawned.name} cannot register because its faction holds no airbase.");
             return;
         }
 
+        // SetAirbase registers the bunker in the game's own storage list on the host and clients.
         building.SetAirbase(nearest);
-        LogHangarRoster(building, nearest);
+        if (hangar)
+        {
+            LogHangarRoster(building, nearest);
+        }
     }
 
     /// <summary>
@@ -1441,7 +1450,7 @@ internal sealed partial class CommanderEconomyService
 
         if (IsEnrichmentPlant(placed) && !EnrichmentUnlocked(hq))
         {
-            StatusText = $"Research {GetTechName(CommanderTech.EnrichmentProgramme)} (STRATEGIC) before building an enrichment plant.";
+            StatusText = $"Research {GetTechName(CommanderTech.TacticalClearance)} before building an enrichment plant.";
             return false;
         }
 
@@ -1743,7 +1752,7 @@ internal sealed partial class CommanderEconomyService
         {
             builtUnits.Add(spawned);
             CommanderForwardBase.OnBuilt(hq, spawned, builtUnits);
-            AttachHangarToNearestAirbase(hq, spawned);
+            AttachFacilityToNearestAirbase(hq, spawned);
             CommanderBuiltHangar.EnsureFloor(spawned, preview);
             CommanderForwardBase.ConnectHangar(spawned, preview);
         }

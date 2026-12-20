@@ -1,5 +1,10 @@
 ﻿# Changelog
 
+## legally-distinct-control 1.0.0.8 preview
+
+- Added Islands with two opposing home bases, seven capturable neutral airfields and a victory objective for each faction.
+- Recognize 0.35 enrichment plants before their product is assigned and register new bunkers with the nearest airbase. Show empty stockpiles and missing storage in the commander panel. Corrected the tactical research label.
+
 ## legally-distinct-control 1.0.0.7 preview
 
 - Fixed-wing RADAR patrols now apply ordered altitude during transit, loiter and jamming. Climb power increases as needed, and pitch adjusts to forward airspeed. Terrain recovery, landing and missile evasion retain priority.

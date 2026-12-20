@@ -50,8 +50,7 @@ internal sealed partial class CommanderEconomyService
         }
 
         // The enrichment plant is the warhead factory; it is priced for what it makes, not its value.
-        Factory? factory = definition.unitPrefab == null ? null : definition.unitPrefab.GetComponentInChildren<Factory>(true);
-        if (factory != null && factory.factoryType == Factory.FactoryType.Nukes)
+        if (IsEnrichmentPlant(definition))
         {
             return Mathf.Max(0f, CommanderSettings.EnrichmentPlantCost);
         }
@@ -219,8 +218,8 @@ internal sealed partial class CommanderEconomyService
 
         CommanderSupplyStoreService.Instance?.EmptyNewStore(unit);
 
-        if (unit.TryGetComponent(out Factory builtFactory)
-            && builtFactory.factoryType == Factory.FactoryType.Nukes)
+        Factory? builtFactory = unit.GetComponentInChildren<Factory>(true);
+        if (builtFactory != null && IsEnrichmentPlant(definition))
         {
             // The nuclear enrichment plant. Its own prefab says which kind of plant it is, so ask
             // that rather than the FACTORY button: handing it the button's selected vehicle is what
@@ -230,6 +229,8 @@ internal sealed partial class CommanderEconomyService
             builtFactory.SetFactory(new NuclearOption.SavedMission.SavedBuilding.FactoryOptions { productionType = NuclearWarheadProduction, productionTime = WarheadProductionSeconds });
             StatusText = $"{GetStructureLabel(definition)} built, enriching one warhead every "
                 + $"{WarheadProductionSeconds / 60f:0.#} min.";
+            CommanderPlugin.Log.LogInfo($"{hq.faction.factionName} started {definition.jsonKey}: "
+                + $"{builtFactory.GetProduction()} every {builtFactory.ProductionInterval:0} s, {WorkingWarheadStores(hq)} active stores.");
             ReportWarheadStorage(hq);
         }
         else if (builtFactory != null && production != null)

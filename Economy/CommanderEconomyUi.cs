@@ -279,12 +279,11 @@ internal sealed class CommanderEconomyUi
         string fundsLine = $"FUNDS {CommanderEconomyService.FundsLabel(funds)}"
             + $"   |   INCOME {CommanderEconomyService.SignedFundsLabel(service.FriendlyNetIncomePerMinute)}/MIN";
 
-        // Enriched uranium only once there is some: a nuclear store is paid for out of this, and the
-        // game shows the count on its own map panels, not here where the plant is bought.
-        int warheads = CommanderEconomyService.GetFriendlyWarheads();
-        if (warheads > 0)
+        if (hq != null && CommanderEconomyService.EnrichmentUnlocked(hq))
         {
-            fundsLine += $"   |   ENRICHED URANIUM {warheads}";
+            fundsLine += CommanderEconomyService.WorkingWarheadStores(hq) == 0
+                ? "   |   NO WARHEAD STORAGE"
+                : $"   |   WARHEADS {CommanderEconomyService.GetFriendlyWarheads()}";
         }
 
         GUI.Label(

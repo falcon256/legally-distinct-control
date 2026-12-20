@@ -1568,11 +1568,14 @@ internal sealed partial class CommanderOverlayUi
                 + $"   NEXT {level} IN {FormatCountdown(factory)} (EVERY {FormatDuration(factory.ProductionInterval)})";
         }
 
-        // A warhead plant has no ProductionUnit, so the vehicle line above skips it and this one would
-        // have fallen through to the bare building name. "Production unit null, interval set" is the
-        // game's own test for a warhead line (Factory.GetProduction), not a guess.
-        if (building.TryGetComponent(out Factory plant) && plant.ProductionInterval > 0f)
+        if (building.TryGetComponent(out Factory plant) && plant.factoryType == Factory.FactoryType.Nukes
+            && plant.ProductionInterval > 0f)
         {
+            if (building.NetworkHQ != null && CommanderEconomyService.WorkingWarheadStores(building.NetworkHQ) == 0)
+            {
+                return "ENRICHMENT PLANT   NO STORAGE   BUILD A MUNITIONS BUNKER";
+            }
+
             return $"ENRICHMENT PLANT   NEXT WARHEAD IN {FormatCountdown(plant)}"
                 + $" (EVERY {FormatDuration(plant.ProductionInterval)})"
                 + $"   URANIUM IN STORE {CommanderEconomyService.GetFriendlyWarheads()}";

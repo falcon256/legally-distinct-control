@@ -4,29 +4,9 @@ using UnityEngine;
 namespace GroundControlRts;
 
 /// <summary>
-/// Enriched uranium, which is the game's own warhead stockpile under the name the request used. The
-/// mod adds no resource of its own here: a nuclear enrichment plant is a catalogue building whose
-/// prefab already says it makes warheads, and the base game does the rest -
-/// <c>Factory.SetFactory("Nuclear Warhead", interval)</c> registers <c>ProduceWarhead</c>, which pays
-/// <c>FactionHQ.AddWarheadStockpile</c>, which fills the munitions bunkers, which is what
-/// <c>WeaponChecker.MountAllowedNuclear</c> charges for a nuclear store on an aircraft and what
-/// <c>Rearmer</c> charges for one on a ground vehicle.
+/// Tactical and strategic stores draw on the same faction inventory. The game
+/// routes each production cycle to a bunker registered with a held airbase.
 /// </summary>
-/// <remarks>
-/// <para>
-/// <b>Which kind of plant a building is comes off its own prefab.</b> <c>Factory.SetFactory</c>
-/// branches on the production key alone: anything the encyclopedia knows is a unit line, and only
-/// the literal string "Nuclear Warhead" is the warhead line. Handing an enrichment plant the FACTORY
-/// button's currently selected vehicle is what made it turn out main battle tanks.
-/// <c>Factory.factoryType</c> reads the prefab's own <c>weapons</c> flag, so a patch that adds
-/// another warhead plant files itself and a name table cannot go stale.
-/// </para>
-/// <para>
-/// The other half of the gate is the mission, not this file: the mod's missions un-restrict the
-/// BallisticMissile1 family and set the game's own nuclear escalation threshold to a score neither
-/// side reaches early, so the bomb is late game because the war has to have been fought first.
-/// </para>
-/// </remarks>
 internal sealed partial class CommanderEconomyService
 {
     /// <summary>The production key <c>Factory.SetFactory</c> reads as "make warheads, not units".</summary>
@@ -47,7 +27,37 @@ internal sealed partial class CommanderEconomyService
     internal static bool IsEnrichmentPlant(BuildingDefinition? definition)
     {
         Factory? factory = definition?.unitPrefab == null ? null : definition.unitPrefab.GetComponentInChildren<Factory>(true);
-        return factory != null && factory.factoryType == Factory.FactoryType.Nukes;
+        return factory != null && IsWarheadLine(definition!.jsonKey, factory.factoryType);
+    }
+
+    // In 0.35 factoryType is the current product. A newly placed plant can have
+    // no product until SetFactory runs. Retain preconfigured modded plants too.
+    internal static bool IsWarheadLine(string? key, Factory.FactoryType type)
+    {
+        return type == Factory.FactoryType.Nukes
+            || string.Equals(key, "enrichmentPlant1", System.StringComparison.OrdinalIgnoreCase);
+    }
+
+    internal static int WorkingWarheadStores(FactionHQ hq)
+    {
+        int count = 0;
+        foreach (Airbase field in hq.GetAirbases())
+        {
+            if (field == null || field.disabled)
+            {
+                continue;
+            }
+
+            foreach (WarheadStorage store in field.stores)
+            {
+                if (store != null && !store.Disabled)
+                {
+                    count++;
+                }
+            }
+        }
+
+        return count;
     }
 
     /// <summary>Warheads the local faction has in store, which is what a nuclear store is paid from.</summary>
@@ -67,16 +77,7 @@ internal sealed partial class CommanderEconomyService
     private void ReportWarheadStorage(FactionHQ hq)
     {
         LogWarheadStoresOnce();
-        int stores = 0;
-        foreach (Airbase airbase in hq.GetAirbases())
-        {
-            if (airbase != null && !airbase.disabled)
-            {
-                stores += airbase.GetStorage();
-            }
-        }
-
-        if (stores > 0)
+        if (WorkingWarheadStores(hq) > 0)
         {
             return;
         }
@@ -130,12 +131,7 @@ internal sealed partial class CommanderEconomyService
             return NoteEnrichmentGate(hq, $"has {wanted}");
         }
 
-        int stores = 0;
-        foreach (Airbase airbase in hq.GetAirbases())
-        {
-            stores += airbase != null && !airbase.disabled ? airbase.GetStorage() : 0;
-        }
-
+        int stores = WorkingWarheadStores(hq);
         plant = stores > 0 ? GetMissionEnrichmentDefinition() : null;
         if (plant == null)
         {
@@ -184,8 +180,7 @@ internal sealed partial class CommanderEconomyService
         for (int i = 0; i < constructionSites.Count; i++)
         {
             ConstructionSite site = constructionSites[i];
-            Factory? factory = site.Definition?.unitPrefab == null ? null : site.Definition.unitPrefab.GetComponentInChildren<Factory>(true);
-            if (ReferenceEquals(site.Hq, hq) && factory != null && factory.factoryType == Factory.FactoryType.Nukes)
+            if (ReferenceEquals(site.Hq, hq) && IsEnrichmentPlant(site.Definition))
             {
                 count++;
             }
