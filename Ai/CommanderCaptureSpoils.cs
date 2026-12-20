@@ -77,7 +77,7 @@ internal static class CommanderCaptureSpoils
             if (owner == winner)
             {
                 // Already flipped by the base game (Airbase.buildings); only its depot list is left.
-                if (building is VehicleDepot)
+                if (building.GetComponent<VehicleDepot>() is VehicleDepot)
                 {
                     Taken.Add(building);
                 }
@@ -97,7 +97,7 @@ internal static class CommanderCaptureSpoils
 
         foreach (Building building in Taken)
         {
-            if (building is VehicleDepot depot)
+            if (building.GetComponent<VehicleDepot>() is VehicleDepot depot)
             {
                 MoveDepot(depot, winner);
             }
@@ -184,7 +184,7 @@ internal static class CommanderCaptureSpoils
             }
         }
 
-        if (!depot.disabled)
+        if (!depot.Disabled)
         {
             winner.AddDepot(depot);
         }

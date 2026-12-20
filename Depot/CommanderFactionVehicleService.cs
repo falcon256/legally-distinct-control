@@ -205,7 +205,7 @@ internal sealed class CommanderFactionVehicleService : ICommanderResetSession
         VehicleDepot? depot, VehicleDefinition definition, out string reason)
     {
         reason = string.Empty;
-        FactionHQ? hq = depot == null ? null : depot.NetworkHQ;
+        FactionHQ? hq = depot == null ? null : depot.HQ;
         LogNuclearRosterOnce(hq);
 
         int cost = GetWarheadCost(definition);
@@ -313,7 +313,7 @@ internal sealed class CommanderFactionVehicleService : ICommanderResetSession
     internal bool ShouldBlockAutomaticDeployment(VehicleDepot depot, VehicleDefinition definition)
     {
         FactionHQ? deploymentHq = AutomaticDeploymentHq;
-        if (deploymentHq == null || depot.NetworkHQ != deploymentHq)
+        if (deploymentHq == null || depot.HQ != deploymentHq)
         {
             return false;
         }

@@ -598,6 +598,7 @@ internal sealed partial class CommanderAirCommandService
     /// </summary>
     internal void ReleaseForCargoRun(Aircraft aircraft)
     {
+        float cruise = GetMissionAltitude(aircraft);
         ClearAircraftRoute(aircraft, releaseParked: true);
         if (!IsRotary(aircraft))
         {
@@ -605,6 +606,11 @@ internal sealed partial class CommanderAirCommandService
         }
 
         RemoveMission(aircraft);
+        if (cruise != 0f)
+        {
+            autopilotAltitudes[aircraft] = cruise;
+        }
+
         Pilot pilot = aircraft.pilots[0];
         if (pilot != null && pilot.currentState is AIHeloLandingState)
         {

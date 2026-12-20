@@ -64,7 +64,6 @@ internal static class CommanderFactionsBridge
                 && CommanderEconomyService.Instance != null
                 && !CommanderEconomyService.Instance.ChampionsDealt));
             SetHook(api, "GiveStartingKit", new Action<FactionHQ, Airbase>((hq, airbase) => CommanderEconomyService.Instance?.GiveBaseDepots(hq, airbase)));
-            SetHook(api, "IsBystander", new Func<FactionHQ, bool>(CommanderLeviathanDeepService.IsDeep));
             SetHook(api, "Announce", new Action<string>(text => CommanderAlertService.Instance?.NotifyCapture(text)));
             isEliminated = (Func<FactionHQ, bool>)Delegate.CreateDelegate(typeof(Func<FactionHQ, bool>), api.GetMethod("IsEliminated", new[] { typeof(FactionHQ) })!);
             eliminate = (Func<FactionHQ, string, bool>)Delegate.CreateDelegate(typeof(Func<FactionHQ, string, bool>), api.GetMethod("Eliminate", new[] { typeof(FactionHQ), typeof(string) })!);

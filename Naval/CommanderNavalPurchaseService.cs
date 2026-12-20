@@ -14,12 +14,17 @@ internal sealed class CommanderNavalPurchaseService : ICommanderActivate, IComma
     private const float MaximumRallySnapMeters = 12000f;
 
     // Open water a launched hull keeps between its sides and the nearest land, on every side.
-    private const float ShoreClearMeters = 500f;
+    private static bool InlandMission =>
+        string.Equals(CommanderFeatureGate.MissionName, "legally-distinct-control Inland", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(CommanderFeatureGate.MissionName, "Ground Control Inland", StringComparison.OrdinalIgnoreCase);
+
+    // Inland waterways are narrower. Keep the depth and turning margin checks for every hull.
+    private static float ShoreClearMeters => InlandMission ? 150f : 500f;
 
     // Gaps between shore probes, so a spit or islet inside the ring cannot slip between them.
     private const float ShoreProbeStepMeters = 100f;
 
-    // A clear circle is at least 1 km across, so slots this far apart cannot step over one.
+    // Spacing of candidates around a dock.
     private const float DocksideStepMeters = 200f;
 
     /// <summary>
@@ -269,7 +274,7 @@ internal sealed class CommanderNavalPurchaseService : ICommanderActivate, IComma
     {
         lanePoint = default;
         RoadNetwork? seaLanes = NetworkSceneSingleton<LevelInfo>.i?.seaLanes;
-        return seaLanes != null && seaLanes.Exists() && seaLanes.TryGetNearestPoint(position, out lanePoint, out _);
+        return seaLanes != null && seaLanes.Exists() && seaLanes.TryGetNearestPoint(position, out lanePoint, out _, out _);
     }
 
     internal void SelectDefinition(int index)
@@ -625,7 +630,7 @@ internal sealed class CommanderNavalPurchaseService : ICommanderActivate, IComma
         RoadNetwork? seaLanes = NetworkSceneSingleton<LevelInfo>.i?.seaLanes;
         return seaLanes != null
             && seaLanes.Exists()
-            && seaLanes.TryGetNearestPoint(requested, out rally, out _)
+            && seaLanes.TryGetNearestPoint(requested, out rally, out _, out _)
             && FastMath.Distance(requested, rally) <= MaximumRallySnapMeters;
     }
 
@@ -636,7 +641,10 @@ internal sealed class CommanderNavalPurchaseService : ICommanderActivate, IComma
     /// </summary>
     private static bool TryFindDockside(ShipDefinition definition, GlobalPosition dock, out GlobalPosition spawnPosition, out Quaternion rotation)
     {
-        float step = Mathf.Max(DocksideStepMeters, definition.width);
+        bool lanes = HasNavalEntryNetwork();
+        Vector2 size = NetworkSceneSingleton<LevelInfo>.i.LoadedMapSettings.MapSize;
+        float margin = ShoreClearMeters + Mathf.Max(definition.length, definition.width) * 0.5f;
+        float step = Mathf.Max(InlandMission ? 100f : DocksideStepMeters, definition.width);
         for (float radius = ShoreClearMeters; radius <= MaximumDockEntryMeters; radius += step)
         {
             int slots = Mathf.CeilToInt(2f * Mathf.PI * radius / step);
@@ -645,6 +653,11 @@ internal sealed class CommanderNavalPurchaseService : ICommanderActivate, IComma
                 float angle = i * 2f * Mathf.PI / slots;
                 Vector3 outward = new(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
                 GlobalPosition probe = dock + (outward * radius);
+                if (Mathf.Abs(probe.x) + margin > size.x * 0.5f || Mathf.Abs(probe.z) + margin > size.y * 0.5f)
+                {
+                    continue;
+                }
+
                 if (!CommanderGameAccess.IsBelowSeaLevel(CommanderGameAccess.SnapToTerrain(probe)))
                 {
                     continue;
@@ -653,7 +666,11 @@ internal sealed class CommanderNavalPurchaseService : ICommanderActivate, IComma
                 rotation = Quaternion.LookRotation(outward, Vector3.up);
                 if (TryValidateEntry(definition, probe, rotation, out spawnPosition))
                 {
-                    if (HasOpenWaterToLane(spawnPosition))
+                    // Inland has disconnected waterways. A distant lane across land is
+                    // irrelevant to a local launch. Keep connected routes on ocean maps.
+                    if (InlandMission || !lanes || (TryGetSeaLanePoint(spawnPosition, out GlobalPosition lane)
+                        && FastMath.Distance(spawnPosition, lane) <= MaximumDockEntryMeters
+                        && RoadPathfinder.VisibleUnderwater(spawnPosition, lane)))
                     {
                         return true;
                     }
@@ -692,19 +709,6 @@ internal sealed class CommanderNavalPurchaseService : ICommanderActivate, IComma
         }
 
         return true;
-    }
-
-    /// <summary>
-    /// ShipAI only steers along sea lanes, starting with a straight run to the nearest lane point.
-    /// A hull launched behind a spit or a jetty from that point drove into the shore, was pushed off
-    /// it and circled there, every order ignored. The same underwater sight line the base game uses
-    /// to shortcut a path decides it, so a dock with no such water falls back to launching on a lane.
-    /// </summary>
-    private static bool HasOpenWaterToLane(GlobalPosition spawn)
-    {
-        return TryGetSeaLanePoint(spawn, out GlobalPosition lane)
-            && FastMath.Distance(spawn, lane) <= MaximumDockEntryMeters
-            && RoadPathfinder.VisibleUnderwater(spawn, lane);
     }
 
     /// <summary>
@@ -950,12 +954,6 @@ internal sealed class CommanderNavalPurchaseService : ICommanderActivate, IComma
             return false;
         }
 
-        if (!HasNavalEntryNetwork())
-        {
-            SetStatus("This map has no valid naval reinforcement route.");
-            return false;
-        }
-
         return true;
     }
 
@@ -1132,7 +1130,7 @@ internal sealed class CommanderNavalPurchaseService : ICommanderActivate, IComma
         LevelInfo? levelInfo = NetworkSceneSingleton<LevelInfo>.i;
         RoadNetwork? seaLanes = levelInfo?.seaLanes;
         MapSettings? mapSettings = levelInfo?.LoadedMapSettings;
-        if (seaLanes == null || mapSettings == null || !seaLanes.Exists())
+        if (mapSettings == null)
         {
             return false;
         }
@@ -1154,6 +1152,11 @@ internal sealed class CommanderNavalPurchaseService : ICommanderActivate, IComma
         if (hasDock && TryFindDockside(definition, dock, out spawnPosition, out rotation))
         {
             return true;
+        }
+
+        if (seaLanes == null || !seaLanes.Exists())
+        {
+            return false;
         }
 
         entryCandidates.Clear();

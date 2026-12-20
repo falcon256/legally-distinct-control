@@ -94,7 +94,7 @@ internal sealed partial class CommanderAirCommandService
             Loadout loadout = new();
             for (int i = 0; i < HardpointSets.Length; i++)
             {
-                loadout.weapons.Add(null!);
+                loadout.mounts.Add(NuclearOption.SavedMission.Loadout.Mount.FromWeaponMountSafe(null!));
             }
 
             for (int i = 0; i < HardpointGroups.Count; i++)
@@ -103,7 +103,7 @@ internal sealed partial class CommanderAirCommandService
                 WeaponMount? mount = group.SelectedMount;
                 for (int index = 0; index < group.HardpointIndices.Count; index++)
                 {
-                    loadout.weapons[group.HardpointIndices[index]] = mount!;
+                    loadout.mounts[group.HardpointIndices[index]] = CommanderSupplyHeliService.AirStore(mount);
                 }
             }
 

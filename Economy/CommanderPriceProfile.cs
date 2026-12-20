@@ -468,7 +468,7 @@ internal static class CommanderPriceProfile
     private static string Serialize(Table table)
     {
         StringBuilder text = new();
-        text.AppendLine("# Ground Control economy profile. Prices are in millions (1000 = 1 B).");
+        text.AppendLine("# legally-distinct-control economy profile. Prices are in millions (1000 = 1 B).");
         text.AppendLine("# Only changed values are listed: anything missing costs what the mod says.");
         text.AppendLine("# Edit it in game under COMMANDER SETTINGS > PRICES, or here by hand.");
         text.Append("income = ").AppendLine(Number(table.Income));

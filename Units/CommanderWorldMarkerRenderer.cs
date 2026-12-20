@@ -87,7 +87,6 @@ internal sealed class CommanderWorldMarkerRenderer
         DrawCaptureTargets(camera);
         DrawRepairCountdowns(camera);
         DrawBuildCountdowns(camera);
-        DrawShieldCountdowns(camera, selectionService.SelectedUnits);
         CommanderRadarExposure.Draw();
 
         // An enemy can be selected to inspect it, but its orders (the AI commander's capture runs)
@@ -229,7 +228,7 @@ internal sealed class CommanderWorldMarkerRenderer
 
             int whole = Mathf.CeilToInt(seconds);
             string label = $"REPAIRING  {whole / 60}:{whole % 60:00}";
-            GlobalPosition above = building.startPosition + (Vector3.up * (building.definition.height + 10f));
+            GlobalPosition above = building.GlobalPosition() + (Vector3.up * (building.definition.height + 10f));
             DrawWorldPoint(camera, above, label, RepairColor, 30f);
         }
     }
@@ -260,46 +259,6 @@ internal sealed class CommanderWorldMarkerRenderer
                 ? $"BUILDING  {CommanderBuildTimes.Format((1f - site.Progress) / rate)}"
                 : "WAITING FOR BUILDER";
             GlobalPosition above = site.Site + (Vector3.up * (site.Definition.height + 10f));
-            DrawWorldPoint(camera, above, label, RepairColor, 30f);
-        }
-    }
-
-    /// <summary>A shield bubble that is down, with how long until it is back, like a repair.</summary>
-    private static void DrawShieldCountdowns(Camera camera, IReadOnlyList<Unit> selected)
-    {
-        if (IsSceneHiddenByMap)
-        {
-            return;
-        }
-
-        for (int i = 0; i < CommanderLeviathanShieldService.Count; i++)
-        {
-            if (!CommanderLeviathanShieldService.TryGetState(i, out Unit unit, out float health, out float max, out float seconds, out bool switchedOff))
-            {
-                continue;
-            }
-
-            string label;
-            if (switchedOff)
-            {
-                label = "SHIELD OFF";
-            }
-            else if (health <= 0f)
-            {
-                int whole = Mathf.CeilToInt(seconds);
-                label = $"SHIELD DOWN  {whole / 60}:{whole % 60:00}";
-            }
-            else if (IsSelected(selected, unit))
-            {
-                // A live bubble only shows its points on the unit the player has selected.
-                label = $"SHIELD  {Mathf.CeilToInt(health)} / {Mathf.CeilToInt(max)}";
-            }
-            else
-            {
-                continue;
-            }
-
-            GlobalPosition above = unit.GlobalPosition() + (Vector3.up * (unit.definition.height + 30f));
             DrawWorldPoint(camera, above, label, RepairColor, 30f);
         }
     }

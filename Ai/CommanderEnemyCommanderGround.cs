@@ -373,7 +373,7 @@ internal sealed partial class CommanderEnemyCommanderService
         for (int i = 0; i < depots.Count; i++)
         {
             VehicleDepot depot = depots[i].Item1;
-            if (depot == null || depot.disabled)
+            if (depot == null || depot.Disabled)
             {
                 continue;
             }
@@ -386,7 +386,7 @@ internal sealed partial class CommanderEnemyCommanderService
                 }
 
                 GlobalPosition at = airbase.center.GlobalPosition();
-                float distance = FastMath.Distance(depot.GlobalPosition(), at);
+                float distance = FastMath.Distance(depot.attachedUnit.GlobalPosition(), at);
                 if (state.ArtilleryDepot == null || distance < state.ArtilleryDistance)
                 {
                     state.ArtilleryDepot = depot;

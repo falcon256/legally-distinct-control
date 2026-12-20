@@ -107,7 +107,7 @@ internal sealed partial class CommanderEnemyCommanderService
         Loadout loadout = new();
         for (int i = 0; i < sets.Length; i++)
         {
-            loadout.weapons.Add(null!);
+            loadout.mounts.Add(NuclearOption.SavedMission.Loadout.Mount.FromWeaponMountSafe(null!));
         }
 
         int warheads = theme.Nuclear ? hq.GetWarheadAvailableForAI() : 0;
@@ -148,10 +148,10 @@ internal sealed partial class CommanderEnemyCommanderService
                 continue;
             }
 
-            loadout.weapons[i] = pick;
+            loadout.mounts[i] = NuclearOption.SavedMission.Loadout.Mount.FromWeaponMountSafe(pick);
             if (sets[i].BlockedByOtherHardpoint(loadout))
             {
-                loadout.weapons[i] = null!;
+                loadout.mounts[i] = NuclearOption.SavedMission.Loadout.Mount.FromWeaponMountSafe(null!);
             }
             else
             {
@@ -179,13 +179,13 @@ internal sealed partial class CommanderEnemyCommanderService
             string? name = null;
             for (int i = 0; i < sets.Length; i++)
             {
-                if (loadout.weapons[i] != null)
+                if (loadout.mounts[i].WeaponMount != null)
                 {
                     continue;
                 }
 
                 WeaponChecker.GetAvailableWeaponsNonAlloc(null!, sets[i], airbase, hq, allowEmpty: false, LegalMounts);
-                for (int m = 0; m < LegalMounts.Count && loadout.weapons[i] == null; m++)
+                for (int m = 0; m < LegalMounts.Count && loadout.mounts[i].WeaponMount == null; m++)
                 {
                     WeaponMount mount = LegalMounts[m];
                     if (mount?.info == null || mount.info.nuclear || !MountKey(mount).Contains(store))
@@ -193,10 +193,10 @@ internal sealed partial class CommanderEnemyCommanderService
                         continue;
                     }
 
-                    loadout.weapons[i] = mount;
+                    loadout.mounts[i] = NuclearOption.SavedMission.Loadout.Mount.FromWeaponMountSafe(mount);
                     if (sets[i].BlockedByOtherHardpoint(loadout))
                     {
-                        loadout.weapons[i] = null!;
+                        loadout.mounts[i] = NuclearOption.SavedMission.Loadout.Mount.FromWeaponMountSafe(null!);
                     }
                     else
                     {

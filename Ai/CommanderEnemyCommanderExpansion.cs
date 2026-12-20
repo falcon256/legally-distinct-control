@@ -193,9 +193,9 @@ internal sealed partial class CommanderEnemyCommanderService
     private static bool HasDepotNear(FactionHQ hq, GlobalPosition centre, float radius)
     {
         // The faction's own depot list, not a scene-wide object search once per base per review.
-        return hq.TryGetNearestDepot(centre.ToLocalPosition(), radius, out VehicleDepot depot)
+        return hq.TryGetNearestDepot(centre.ToLocalPosition(), out VehicleDepot depot, radius)
             && depot != null
-            && !depot.disabled;
+            && !depot.Disabled;
     }
 
     /// <summary>A builder the hook can take: not slung, not on a construction job, nearest first.</summary>

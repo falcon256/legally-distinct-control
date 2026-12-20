@@ -55,7 +55,7 @@ internal static class CommanderDepotLane
 
     internal static void Clear(VehicleDepot depot)
     {
-        FactionHQ? hq = depot != null ? depot.NetworkHQ : null;
+        FactionHQ? hq = depot != null ? depot.HQ : null;
         if (hq == null || (NextCheck.TryGetValue(depot!, out float due) && Time.time < due))
         {
             return;
@@ -131,7 +131,7 @@ internal static class CommanderDepotLane
             for (int i = 0; i < depots.Count; i++)
             {
                 VehicleDepot depot = depots[i].Item1;
-                if (depot != null && !depot.disabled && depot.definition is BuildingDefinition definition)
+                if (depot != null && !depot.Disabled && depot.attachedUnit.definition is BuildingDefinition definition)
                 {
                     FreeStuckAt(depot, definition, preview);
                 }

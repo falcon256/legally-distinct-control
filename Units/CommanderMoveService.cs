@@ -1342,12 +1342,6 @@ internal sealed partial class CommanderMoveService : ICommanderTickPersistent, I
         // at all means hold.
         GlobalPosition targetPosition = unit.NetworkHQ?.GetKnownPosition(target) ?? unit.GlobalPosition();
 
-        // The Leviathan's copy stands kilometres inside its waist: close on the skin instead.
-        if (CommanderLeviathanWorld.IsCopy(target))
-        {
-            targetPosition = CommanderLeviathanWorld.SkinAimPoint(unit.transform.position);
-        }
-
         if (!CommanderSettings.AttackMoveIntoRange)
         {
             return targetPosition;

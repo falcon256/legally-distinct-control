@@ -1,0 +1,314 @@
+{
+  "JsonVersion": 6,
+  "MapKey": {
+    "Type": "GameWorldPrefab",
+    "Path": "Inland"
+  },
+  "missionSettings": {
+    "description": "Boscali holds Airbase10 in the southwest. Primeva holds Airbase11 in the northeast. Each side has a vehicle depot. Press F8 to command and capture the opposing base.",
+    "allowEventContent": true,
+    "Tags": [
+      {
+        "Tag": "GC RTS",
+        "Color": {
+          "r": 0.8,
+          "g": 0.688,
+          "b": 0.52,
+          "a": 1.0
+        },
+        "SortOrder": 9
+      }
+    ],
+    "playerMode": "SingleAndMultiplayer",
+    "allowRespawn": true,
+    "playerStartingRank": 0,
+    "rankMultiplier": 1.0,
+    "successfulSortieBonus": 0.25,
+    "nuclearEscalationThreshold": 500.0,
+    "strategicEscalationThreshold": 1200.0,
+    "minRankTacticalWarhead": 0,
+    "minRankStrategicWarhead": 0,
+    "cameraStartPosition": {
+      "IsOverride": false,
+      "Value": {
+        "Position": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "Rotation": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0,
+          "w": 0.0
+        }
+      }
+    },
+    "missionRoads": {
+      "roads": []
+    },
+    "missionSeaLanes": {
+      "roads": []
+    },
+    "wrecksMaxNumber": 0,
+    "wrecksDecayTime": 0.0
+  },
+  "environment": {
+    "timeOfDay": 10.0,
+    "timeFactor": 0.0,
+    "weatherIntensity": 0.0,
+    "cloudAltitude": 1800.0,
+    "cloudRandom": 0.0,
+    "windSpeed": 0.0,
+    "windTurbulence": 0.0,
+    "windHeading": 0.0,
+    "windRandom": 0.0,
+    "moonPhase": 14.0
+  },
+  "aircraft": [],
+  "vehicles": [],
+  "ships": [],
+  "buildings": [
+    {
+      "type": "VehicleDepot1",
+      "faction": "Boscali",
+      "UniqueName": "VehicleDepot1",
+      "globalPosition": {
+        "x": -53515.7461,
+        "y": 641.6655,
+        "z": -63518.9375
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "capturable": true,
+      "Airbase": "Airbase10"
+    },
+    {
+      "type": "VehicleDepot1",
+      "faction": "Primeva",
+      "UniqueName": "VehicleDepot1_1",
+      "globalPosition": {
+        "x": 57604.1133,
+        "y": 506.203735,
+        "z": 64161.7031
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "capturable": true,
+      "Airbase": "Airbase11"
+    }
+  ],
+  "scenery": [],
+  "containers": [],
+  "missiles": [],
+  "pilots": [],
+  "factions": [
+    {
+      "factionName": "Boscali",
+      "preventJoin": false,
+      "preventDonation": false,
+      "supplies": [],
+      "startingBalance": 550.0,
+      "playerJoinAllowance": 20.0,
+      "playerTaxRate": 0.2,
+      "regularIncome": 3.0,
+      "excessFundsDistributePercent": 0.25,
+      "killReward": 1.0,
+      "airSkillMultiplier": 1.0,
+      "surfaceSkillMultiplier": 1.0,
+      "startingWarheads": 0,
+      "reserveWarheads": 0,
+      "reserveAirframes": 0,
+      "extraReservesPerPlayer": 1,
+      "AIAircraftLimit": 0,
+      "reduceAIPerFriendlyPlayer": 1.0,
+      "addAIPerEnemyPlayer": 1.0,
+      "reserveVehicles": 2,
+      "ignoreCargoSupply": false,
+      "cameraStartPosition": {
+        "IsOverride": false,
+        "Value": {
+          "Position": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          },
+          "Rotation": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0,
+            "w": 0.0
+          }
+        }
+      }
+    },
+    {
+      "factionName": "Primeva",
+      "preventJoin": false,
+      "preventDonation": false,
+      "supplies": [],
+      "startingBalance": 550.0,
+      "playerJoinAllowance": 20.0,
+      "playerTaxRate": 0.2,
+      "regularIncome": 3.0,
+      "excessFundsDistributePercent": 0.25,
+      "killReward": 1.0,
+      "airSkillMultiplier": 1.0,
+      "surfaceSkillMultiplier": 1.0,
+      "startingWarheads": 0,
+      "reserveWarheads": 0,
+      "reserveAirframes": 0,
+      "extraReservesPerPlayer": 1,
+      "AIAircraftLimit": 0,
+      "reduceAIPerFriendlyPlayer": 1.0,
+      "addAIPerEnemyPlayer": 1.0,
+      "reserveVehicles": 2,
+      "ignoreCargoSupply": false,
+      "cameraStartPosition": {
+        "IsOverride": false,
+        "Value": {
+          "Position": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          },
+          "Rotation": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0,
+            "w": 0.0
+          }
+        }
+      }
+    }
+  ],
+  "airbases": [
+    {
+      "IsOverride": true,
+      "faction": "Boscali",
+      "UniqueName": "Airbase10",
+      "DisplayName": "Airbase10",
+      "Disabled": false,
+      "Capturable": true,
+      "CaptureDefense": 10.0,
+      "CaptureRange": 1000.0,
+      "Center": {
+        "x": -53515.7461,
+        "y": 641.6655,
+        "z": -63518.9375
+      },
+      "SelectionPosition": {
+        "x": -53515.7461,
+        "y": 641.6655,
+        "z": -63518.9375
+      },
+      "Tower": "",
+      "VerticalLandingPoints": [],
+      "ServicePoints": [],
+      "roads": {
+        "roads": []
+      },
+      "runways": []
+    },
+    {
+      "IsOverride": true,
+      "faction": "Primeva",
+      "UniqueName": "Airbase11",
+      "DisplayName": "Airbase11",
+      "Disabled": false,
+      "Capturable": true,
+      "CaptureDefense": 10.0,
+      "CaptureRange": 1000.0,
+      "Center": {
+        "x": 57604.1133,
+        "y": 506.203735,
+        "z": 64161.7031
+      },
+      "SelectionPosition": {
+        "x": 57604.1133,
+        "y": 506.203735,
+        "z": 64161.7031
+      },
+      "Tower": "",
+      "VerticalLandingPoints": [],
+      "ServicePoints": [],
+      "roads": {
+        "roads": []
+      },
+      "runways": []
+    }
+  ],
+  "unitGroups": [],
+  "objectives": [
+    {
+      "Type": "None",
+      "UniqueName": "Mission Start",
+      "Faction": "",
+      "DisplayName": "Mission Start",
+      "Hidden": true,
+      "Outcomes": [
+        "StartObjective"
+      ]
+    },
+    {
+      "Type": "CaptureAirbase",
+      "UniqueName": "CaptureAirbase",
+      "Faction": "Boscali",
+      "DisplayName": "Capture Airbase11",
+      "Hidden": false,
+      "Outcomes": [],
+      "completeOrder": "CompleteAny",
+      "completeSomePercent": 0.0,
+      "targetAirbases": [
+        "Airbase11"
+      ]
+    },
+    {
+      "Type": "CaptureAirbase",
+      "UniqueName": "CaptureAirbase_1",
+      "Faction": "Primeva",
+      "DisplayName": "Capture Airbase10",
+      "Hidden": false,
+      "Outcomes": [],
+      "completeOrder": "CompleteAny",
+      "completeSomePercent": 0.0,
+      "targetAirbases": [
+        "Airbase10"
+      ]
+    }
+  ],
+  "outcomes": [
+    {
+      "Type": "StartObjective",
+      "UniqueName": "StartObjective",
+      "objectivesToStart": [
+        "CaptureAirbase",
+        "CaptureAirbase_1"
+      ]
+    }
+  ]
+}

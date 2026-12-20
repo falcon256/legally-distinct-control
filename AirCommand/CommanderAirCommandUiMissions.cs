@@ -25,10 +25,13 @@ internal sealed partial class CommanderAirCommandUi
     /// The altitude slider: LOW LEVEL, AUTO, then free whole metres. Returns the change as a step
     /// delta, because that is what the networked order carries.
     /// </summary>
-    internal static float AltitudeSlider(Rect rect, float altitude)
+    internal static float AltitudeSlider(Rect rect, float altitude, bool rotary = false)
     {
+        float end = rotary
+            ? CommanderAirCommandService.AltitudeSliderPosition(CommanderAirCommandService.MaxHeloAltitudeMeters)
+            : 1f;
         float picked = CommanderAirCommandService.AltitudeAt(
-            GUI.HorizontalSlider(rect, CommanderAirCommandService.AltitudeSliderPosition(altitude), 0f, 1f));
+            GUI.HorizontalSlider(rect, CommanderAirCommandService.AltitudeSliderPosition(altitude), 0f, end));
         return picked == altitude ? 0f : CommanderAirCommandService.AltitudeDelta(altitude, picked);
     }
 
@@ -226,7 +229,7 @@ internal sealed partial class CommanderAirCommandUi
         // flies too low" is something a player notices while watching it, not while buying it.
         GUI.Label(new Rect(20f, y, 104f, 24f), "ALTITUDE", CommanderUiTheme.MutedLabel);
         float missionAltitude = service.GetMissionAltitude(aircraft);
-        float altitudeDelta = AltitudeSlider(new Rect(126f, y + 7f, sliderWidth, 12f), missionAltitude);
+        float altitudeDelta = AltitudeSlider(new Rect(126f, y + 7f, sliderWidth, 12f), missionAltitude, CommanderAirCommandService.HasRotaryPilot(aircraft));
         if (altitudeDelta != 0f)
         {
             service.StepMissionAltitude(aircraft, altitudeDelta);

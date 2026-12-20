@@ -40,10 +40,11 @@ internal static class CommanderEconomyPatches
     /// A ship plant's hull goes to the NAVAL window's reserve instead: <c>FactionHQ.AddSupplyUnit</c>
     /// throws for a <c>ShipDefinition</c>, so the original would fail every cycle.
     /// </remarks>
-    [HarmonyPatch(typeof(Factory), "ProduceUnit")]
+    [HarmonyPatch(typeof(Factory), "Produce")]
     [HarmonyPrefix]
-    internal static bool ProduceUnitPrefix(Factory __instance)
+    internal static bool ProduceUnitPrefix(Factory __instance, bool ___isProducing, ref float ___cumulatedProduction, out float __state)
     {
+        __state = __instance.lastProductionTime;
         if (CommanderDraftService.IsDraftMission)
         {
             return false;
@@ -58,6 +59,12 @@ internal static class CommanderEconomyPatches
         MissionManager? mission = NetworkSceneSingleton<MissionManager>.i;
         if (hq != null && hq.IsServer && mission != null)
         {
+            if (!___isProducing || ++___cumulatedProduction < __instance.ProductionInterval)
+            {
+                return false;
+            }
+
+            ___cumulatedProduction = 0f;
             CommanderNavalPurchaseService.AddReserve(hq, ship, CommanderEconomyService.GetFactoryOutput(__instance.attachedUnit));
             __instance.NetworklastProductionTime = mission.MissionTime;
         }
@@ -85,12 +92,6 @@ internal static class CommanderEconomyPatches
         }
     }
 
-    [HarmonyPatch(typeof(Factory), "ProduceWarhead")]
-    [HarmonyPrefix]
-    internal static bool ProduceWarheadPrefix()
-    {
-        return !CommanderDraftService.IsDraftMission;
-    }
 
     /// <summary>
     /// Enriched uranium is one faction-wide pool: every depot, airbase, carrier and rearm point sees
@@ -234,15 +235,18 @@ internal static class CommanderEconomyPatches
         string? name = CommanderEconomyService.GetSpawnName(__instance);
         if (name != null)
         {
-            __instance.NetworkunitName = name;
+            __instance.unitName = name;
         }
     }
 
-    [HarmonyPatch(typeof(Factory), "ProduceUnit")]
+    [HarmonyPatch(typeof(Factory), "Produce")]
     [HarmonyPostfix]
-    internal static void ProduceUnitPostfix(Factory __instance)
+    internal static void ProduceUnitPostfix(Factory __instance, float __state)
     {
-        // Harmony runs a postfix even when a prefix skipped the original.
+        if (__instance.lastProductionTime == __state)
+        {
+            return;
+        }
         Unit attached = __instance.attachedUnit;
         if (attached == null
             || __instance.ProductionUnit == null

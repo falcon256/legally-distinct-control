@@ -298,13 +298,6 @@ internal sealed partial class CommanderEconomyService
             return;
         }
 
-        // The Leviathan event opens at sea with every base neutral: nothing to deal.
-        if (CommanderLeviathanService.IsLeviathanMission)
-        {
-            ChampionsDealt = true;
-            return;
-        }
-
         FactionHQ? localHq = CommanderGameAccess.GetLocalHq();
         FactionHQ? enemyHq = null;
         foreach (FactionHQ hq in FactionRegistry.GetAllHQs())
@@ -322,7 +315,7 @@ internal sealed partial class CommanderEconomyService
         if (localHq == null
             || !localHq.IsServer
             || enemyHq == null
-            || !enemyHq.TryGetNearestDepot(Vector3.zero, float.MaxValue, out _))
+            || !enemyHq.TryGetNearestDepot(Vector3.zero, out _, float.MaxValue))
         {
             return;
         }
@@ -338,7 +331,7 @@ internal sealed partial class CommanderEconomyService
                 && airbase.SavedAirbase?.Capturable == true
                 && System.Array.IndexOf(startBases, airbase.SavedAirbase.UniqueName) >= 0
                 && !IsThirdFactions(airbase, localHq, enemyHq)
-                && !enemyHq.TryGetNearestDepot(airbase.center.position, airbase.GetRadius(), out _))
+                && !enemyHq.TryGetNearestDepot(airbase.center.position, out _, airbase.GetRadius()))
             {
                 pool.Add(airbase);
             }
@@ -537,7 +530,7 @@ internal sealed partial class CommanderEconomyService
 
             // The host, a guest's team, and the enemy commander, which builds with them too.
             if ((ReferenceEquals(hq, localHq) || CommanderEnemyCommanderService.HasHumanPlayers(hq) || ai)
-                && hq.TryGetNearestDepot(Vector3.zero, float.MaxValue, out VehicleDepot depot)
+                && hq.TryGetNearestDepot(Vector3.zero, out VehicleDepot depot, float.MaxValue)
                 && TryGiveStartingBuilders(hq, depot, CommanderMapSettings.StartingBuilders))
             {
                 startingBuildersGiven.Add(hq);
@@ -569,7 +562,7 @@ internal sealed partial class CommanderEconomyService
                 continue;
             }
 
-            if (owner.TryGetNearestDepot(airbase.center.position, Mathf.Max(airbase.GetRadius(), BaseSiteMaxMeters), out VehicleDepot depot)
+            if (owner.TryGetNearestDepot(airbase.center.position, out VehicleDepot depot, Mathf.Max(airbase.GetRadius(), BaseSiteMaxMeters))
                 && TryGiveStartingBuilders(owner, depot, count))
             {
                 championsBuildersDealt[owner] = dealt + count;
@@ -627,7 +620,7 @@ internal sealed partial class CommanderEconomyService
         List<Transform> doors = new();
         foreach (VehicleDepot other in Object.FindObjectsOfType<VehicleDepot>())
         {
-            Transform? otherDoor = other != null && ReferenceEquals(other.NetworkHQ, hq)
+            Transform? otherDoor = other != null && ReferenceEquals(other.HQ, hq)
                 ? CommanderGameAccess.GetDepotSpawnTransform(other)
                 : null;
             if (otherDoor != null && FastMath.InRange(otherDoor.position, door.position, 500f))

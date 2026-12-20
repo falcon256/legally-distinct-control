@@ -68,7 +68,6 @@ internal sealed partial class CommanderEconomyService
             "ammunitionBunker" => 300f,
             "radarStation1" => 50f,
             "controlTower1" => 750f,
-            CommanderLeviathanShieldService.GeneratorKey => CommanderLeviathanShieldService.GeneratorCost,
             _ => definition.unitName switch
             {
                 "Helipad" => 100f,
@@ -194,12 +193,6 @@ internal sealed partial class CommanderEconomyService
             catalog.Add(candidate);
         }
 
-        BuildingDefinition? generator = CommanderLeviathanShieldService.GeneratorDefinition;
-        if (generator != null)
-        {
-            catalog.Add(generator);
-        }
-
         catalog.Sort((a, b) => a.buildingType != b.buildingType
             ? a.buildingType.CompareTo(b.buildingType)
             : a.value.CompareTo(b.value));
@@ -234,14 +227,14 @@ internal sealed partial class CommanderEconomyService
             // had an enrichment plant turning out main battle tanks
             // (CommanderEconomyServiceEnrichment.cs). No factory level either - the warhead line has
             // no batch size to upgrade.
-            builtFactory.SetFactory(NuclearWarheadProduction, WarheadProductionSeconds);
+            builtFactory.SetFactory(new NuclearOption.SavedMission.SavedBuilding.FactoryOptions { productionType = NuclearWarheadProduction, productionTime = WarheadProductionSeconds });
             StatusText = $"{GetStructureLabel(definition)} built, enriching one warhead every "
                 + $"{WarheadProductionSeconds / 60f:0.#} min.";
             ReportWarheadStorage(hq);
         }
         else if (builtFactory != null && production != null)
         {
-            builtFactory.SetFactory(production.jsonKey, FactoryProductionSeconds);
+            builtFactory.SetFactory(new NuclearOption.SavedMission.SavedBuilding.FactoryOptions { productionType = production.jsonKey, productionTime = FactoryProductionSeconds });
             factoryLevels[unit] = 1;
             StatusText = $"{GetStructureLabel(definition)} built, producing "
                 + $"{CommanderGameAccess.GetVehicleLabel(production)}.";

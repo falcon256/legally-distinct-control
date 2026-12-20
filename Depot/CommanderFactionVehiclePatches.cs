@@ -49,7 +49,7 @@ internal static class CommanderFactionVehiclePatches
         return false;
     }
 
-    [HarmonyPatch(typeof(Unit), nameof(Unit.ReportKilled))]
+    [HarmonyPatch(typeof(Unit), nameof(Unit.ReportKilled), new[] { typeof(KillCause) })]
     [HarmonyPostfix]
     private static void ReportKilledPostfix(Unit __instance, Dictionary<PersistentID, float>? ___damageCredit)
     {
@@ -133,7 +133,7 @@ internal static class CommanderFactionVehiclePatches
             && !CommanderDraftService.IsDraftMission
             && (CommanderEconomyService.GetDepotLevel(CommanderGameAccess.GetDepotOwner(__instance))
                     < CommanderEconomyService.GetRequiredDepotLevel(vehicleDefinition)
-                || CommanderEconomyService.IsResearchLocked(__instance!.NetworkHQ, vehicleDefinition)))
+                || CommanderEconomyService.IsResearchLocked(__instance!.HQ, vehicleDefinition)))
         {
             __result = false;
             return false;
@@ -148,7 +148,7 @@ internal static class CommanderFactionVehiclePatches
             return false;
         }
 
-        FactionHQ? hq = __instance == null ? null : __instance.NetworkHQ;
+        FactionHQ? hq = __instance == null ? null : __instance.HQ;
         if (CommanderUnitCap.IsFull(hq, tellPlayer: CommanderFactionVehicleService.AutomaticDeploymentHq == null)
             || CommanderUnitCap.IsKindFull(hq, vehicleDefinition, tellPlayer: CommanderFactionVehicleService.AutomaticDeploymentHq == null))
         {
@@ -179,7 +179,7 @@ internal static class CommanderFactionVehiclePatches
         }
 
         if (CommanderSupplyStoreService.Instance?.TrySpendSpawnSupply(
-            hq, __instance!.GlobalPosition(), vehicleDefinition, out string reason) == false)
+            hq, __instance!.attachedUnit.GlobalPosition(), vehicleDefinition, out string reason) == false)
         {
             CommanderSpawnService.Instance?.ReportSpawnSupplyShortfall(hq, vehicleDefinition, reason);
             if (hq != null && !ReferenceEquals(hq, CommanderGameAccess.GetLocalHq()) && LoggedRefusals.Add(__instance!))

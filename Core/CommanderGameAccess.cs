@@ -713,7 +713,7 @@ internal static class CommanderGameAccess
             return null;
         }
 
-        if (unit is VehicleDepot directDepot && IsFriendlyDepot(directDepot, localHq))
+        if (unit.GetComponent<VehicleDepot>() is VehicleDepot directDepot && IsFriendlyDepot(directDepot, localHq))
         {
             return directDepot;
         }

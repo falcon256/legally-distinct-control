@@ -80,7 +80,7 @@ internal sealed partial class CommanderSupplyHeliService
         int cargoConflicts = 0;
         for (int i = 0; i < sets.Length; i++)
         {
-            if (i != setIndex && GetCargoMounts(sets[i]).Count > 0 && SetsConflict(sets, setIndex, i))
+            if (i != setIndex && sets[i]?.weaponOptions?.Exists(IsRuntimeCargoMount) == true && SetsConflict(sets, setIndex, i))
             {
                 cargoConflicts++;
             }
@@ -91,25 +91,13 @@ internal sealed partial class CommanderSupplyHeliService
 
     private static Loadout FindBaselineLoadout(AircraftDefinition definition, int hardpointCount)
     {
-        List<Loadout>? loadouts = definition.aircraftParameters.loadouts;
-        if (loadouts != null)
-        {
-            for (int i = 0; i < loadouts.Count; i++)
-            {
-                if (loadouts[i]?.weapons?.Count == hardpointCount)
-                {
-                    return CloneLoadout(loadouts[i]);
-                }
-            }
-        }
-
         StandardLoadout[]? standardLoadouts = definition.aircraftParameters.StandardLoadouts;
         if (standardLoadouts != null)
         {
             for (int i = 0; i < standardLoadouts.Length; i++)
             {
                 Loadout? loadout = standardLoadouts[i]?.loadout;
-                if (loadout?.weapons?.Count == hardpointCount)
+                if (loadout?.mounts?.Count == hardpointCount)
                 {
                     return CloneLoadout(loadout);
                 }
@@ -119,7 +107,7 @@ internal sealed partial class CommanderSupplyHeliService
         Loadout empty = new();
         for (int i = 0; i < hardpointCount; i++)
         {
-            empty.weapons.Add(null!);
+            empty.mounts.Add(NuclearOption.SavedMission.Loadout.Mount.FromWeaponMountSafe(null!));
         }
 
         return empty;
@@ -183,7 +171,7 @@ internal sealed partial class CommanderSupplyHeliService
         Loadout loadout = new();
         for (int i = 0; i < hardpointCount; i++)
         {
-            loadout.weapons.Add(null!);
+            loadout.mounts.Add(NuclearOption.SavedMission.Loadout.Mount.FromWeaponMountSafe(null!));
         }
 
         return loadout;
@@ -191,9 +179,9 @@ internal sealed partial class CommanderSupplyHeliService
 
     private static bool LoadoutContains(Loadout loadout, Predicate<WeaponMount> predicate)
     {
-        for (int i = 0; i < loadout.weapons.Count; i++)
+        for (int i = 0; i < loadout.mounts.Count; i++)
         {
-            WeaponMount? mount = loadout.weapons[i];
+            WeaponMount? mount = loadout.mounts[i].WeaponMount;
             if (mount != null && predicate(mount))
             {
                 return true;
@@ -214,7 +202,7 @@ internal sealed partial class CommanderSupplyHeliService
         List<WeaponMount> available = new();
         for (int i = 0; i < sets.Length; i++)
         {
-            if (loadout.weapons[i] != null || SlotBlocked(loadout, sets, i))
+            if (loadout.mounts[i].WeaponMount != null || SlotBlocked(loadout, sets, i))
             {
                 continue;
             }
@@ -236,7 +224,7 @@ internal sealed partial class CommanderSupplyHeliService
         }
 
         (int selectedIndex, WeaponMount selectedMount) = candidates[UnityEngine.Random.Range(0, candidates.Count)];
-        loadout.weapons[selectedIndex] = selectedMount;
+        loadout.mounts[selectedIndex] = NuclearOption.SavedMission.Loadout.Mount.FromWeaponMountSafe(selectedMount);
         return true;
     }
 
@@ -245,7 +233,7 @@ internal sealed partial class CommanderSupplyHeliService
         List<WeaponMount> available = new();
         for (int i = 0; i < sets.Length; i++)
         {
-            if (loadout.weapons[i] != null || SlotBlocked(loadout, sets, i))
+            if (loadout.mounts[i].WeaponMount != null || SlotBlocked(loadout, sets, i))
             {
                 continue;
             }
@@ -262,16 +250,16 @@ internal sealed partial class CommanderSupplyHeliService
 
             if (available.Count > 0)
             {
-                loadout.weapons[i] = available[UnityEngine.Random.Range(0, available.Count)];
+                loadout.mounts[i] = NuclearOption.SavedMission.Loadout.Mount.FromWeaponMountSafe(available[UnityEngine.Random.Range(0, available.Count)]);
             }
         }
     }
 
     private static bool SlotBlocked(Loadout loadout, HardpointSet[] sets, int slotIndex)
     {
-        for (int i = 0; i < loadout.weapons.Count; i++)
+        for (int i = 0; i < loadout.mounts.Count; i++)
         {
-            if (loadout.weapons[i] != null && i != slotIndex && SetsConflict(sets, slotIndex, i))
+            if (loadout.mounts[i].WeaponMount != null && i != slotIndex && SetsConflict(sets, slotIndex, i))
             {
                 return true;
             }
@@ -286,18 +274,18 @@ internal sealed partial class CommanderSupplyHeliService
         int selectedIndex,
         WeaponMount cargoMount)
     {
-        for (int i = 0; i < loadout.weapons.Count; i++)
+        for (int i = 0; i < loadout.mounts.Count; i++)
         {
             if (i != selectedIndex
-                && loadout.weapons[i] != null
-                && !IsRuntimeCargoMount(loadout.weapons[i])
+                && loadout.mounts[i].WeaponMount != null
+                && !IsRuntimeCargoMount(loadout.mounts[i].WeaponMount)
                 && SetsConflict(sets, selectedIndex, i))
             {
-                loadout.weapons[i] = null!;
+                loadout.mounts[i] = NuclearOption.SavedMission.Loadout.Mount.FromWeaponMountSafe(null!);
             }
         }
 
-        loadout.weapons[selectedIndex] = cargoMount;
+        loadout.mounts[selectedIndex] = LoadedBay(cargoMount);
     }
 
     private static bool SetsConflict(HardpointSet[] sets, int first, int second)
@@ -311,7 +299,77 @@ internal sealed partial class CommanderSupplyHeliService
         return indices != null && index <= byte.MaxValue && indices.Contains((byte)index);
     }
 
-    private static List<WeaponMount> GetCargoMounts(HardpointSet? set)
+    // The UI selects a payload. Only the original bay goes into the game's loadout.
+    private static readonly Dictionary<(WeaponMount, UnitDefinition), WeaponMount> Choices = new();
+    private static readonly Dictionary<WeaponMount, WeaponMount> Bays = new();
+
+    private static Loadout.Mount LoadedBay(WeaponMount choice)
+    {
+        return new Loadout.Mount(Bays[choice], new CargoLoad(new List<UnitDefinition>(MountCargo[choice])));
+    }
+
+    internal static bool IsPayloadChoice(WeaponMount? mount) => mount != null && Bays.ContainsKey(mount);
+
+    internal static WeaponMount OriginalBay(WeaponMount choice) => Bays[choice];
+
+    internal static Loadout.Mount AirStore(WeaponMount? mount) => IsPayloadChoice(mount)
+        ? LoadedBay(mount!) : Loadout.Mount.FromWeaponMountSafe(mount!);
+
+    internal static string AirStoreKey(Loadout.Mount slot)
+    {
+        string key = slot.WeaponMount?.jsonKey ?? string.Empty;
+        return slot.CargoLoad?.CarriedUnits.Count > 0 ? key + ":" + slot.CargoLoad.CarriedUnits[0] : key;
+    }
+
+    internal static string ChoiceKey(WeaponMount mount) => IsPayloadChoice(mount)
+        ? Bays[mount].jsonKey + ":" + MountCargo[mount][0].jsonKey : mount.jsonKey;
+
+    internal static WeaponMount? ResolveAirStore(HardpointSet set, string key)
+    {
+        if (string.IsNullOrEmpty(key) || set?.weaponOptions == null)
+        {
+            return null;
+        }
+
+        foreach (WeaponMount mount in set.weaponOptions)
+        {
+            if (mount == null)
+            {
+                continue;
+            }
+
+            if (mount.jsonKey == key)
+            {
+                return mount;
+            }
+
+            if (IsRuntimeCargoMount(mount) && key.StartsWith(mount.jsonKey + ":", StringComparison.Ordinal)
+                && Encyclopedia.Lookup.TryGetValue(key.Substring(mount.jsonKey.Length + 1), out var cargo)
+                && cargo != null && CargoManagerUI.AllowedAndFits(new CargoLimits(set.dimensions, set.massLimit), 0f, cargo))
+            {
+                return PayloadChoice(mount, cargo);
+            }
+        }
+
+        return null;
+    }
+
+    private static WeaponMount PayloadChoice(WeaponMount mount, UnitDefinition cargo)
+    {
+        if (!Choices.TryGetValue((mount, cargo), out var choice) || choice == null)
+        {
+            choice = UnityEngine.Object.Instantiate(mount);
+            choice.hideFlags = HideFlags.HideAndDontSave;
+            choice.mountName = cargo.unitName;
+            Choices[(mount, cargo)] = choice;
+            Bays[choice] = mount;
+            MountCargo[choice] = new[] { cargo };
+        }
+
+        return choice;
+    }
+
+    internal static List<WeaponMount> GetCargoMounts(HardpointSet? set)
     {
         List<WeaponMount> result = new();
         if (set?.weaponOptions == null)
@@ -322,9 +380,25 @@ internal sealed partial class CommanderSupplyHeliService
         for (int i = 0; i < set.weaponOptions.Count; i++)
         {
             WeaponMount? mount = set.weaponOptions[i];
-            if (IsRuntimeCargoMount(mount) && !result.Contains(mount!))
+            if (!IsRuntimeCargoMount(mount))
             {
-                result.Add(mount!);
+                continue;
+            }
+
+            CargoLimits limits = new(set.dimensions, set.massLimit);
+            foreach (UnitDefinition cargo in Encyclopedia.Lookup.Values)
+            {
+                if (cargo == null || !CargoManagerUI.AllowedAndFits(limits, 0f, cargo))
+                {
+                    continue;
+                }
+
+                WeaponMount choice = PayloadChoice(mount, cargo);
+
+                if (!result.Contains(choice))
+                {
+                    result.Add(choice);
+                }
             }
         }
 
@@ -336,14 +410,14 @@ internal sealed partial class CommanderSupplyHeliService
         return mount != null && mount.Cargo && mount.info != null && mount.info.cargo;
     }
 
-    private static bool CargoMountSupportsAirdrop(WeaponMount mount)
+    internal static bool CargoMountSupportsAirdrop(WeaponMount mount)
     {
         if (mount.prefab == null)
         {
             return false;
         }
 
-        MountedCargo[] cargoItems = mount.prefab.GetComponentsInChildren<MountedCargo>(true);
+        UnitDefinition[] cargoItems = GetMountCargo(mount);
         if (cargoItems.Length == 0)
         {
             return false;
@@ -351,7 +425,7 @@ internal sealed partial class CommanderSupplyHeliService
 
         for (int i = 0; i < cargoItems.Length; i++)
         {
-            UnitDefinition? definition = cargoItems[i]?.cargo;
+            UnitDefinition? definition = cargoItems[i];
             Unit? unit = definition?.unitPrefab?.GetComponent<Unit>();
             if (unit is GroundVehicle groundVehicle)
             {
@@ -393,6 +467,11 @@ internal sealed partial class CommanderSupplyHeliService
 
     private static string GetCargoLabel(WeaponMount mount, string loadoutName)
     {
+        if (MountCargo.TryGetValue(mount, out var payload))
+        {
+            return payload[0].unitName;
+        }
+
         if (mount.info.rearmGround)
         {
             return "Ground supplies";

@@ -489,11 +489,10 @@ internal sealed partial class CommanderOverlayUi
         // second line, and a button too short for two lines shows the top and bottom halves of each.
         bool movable = moveService.HasCommandableSelection;
         bool radarSam = radarService.TryGetSelectionIgnoreArtillery(out bool ignoreArtillery);
-        bool shield = CommanderLeviathanShieldService.TryGetSelectionOn(selectionService.SelectedUnits, out bool shieldLive, out bool shieldOn);
 
         // A selected depot sets the choice for every vehicle it builds from now on, and adds HOLD FIRE.
         CommanderSpawnService.DepotSpawnQueue? depotQueue = spawnService.GetSelectedQueue();
-        float extra = (radarSam ? 1f : 0f) + (shield ? 1f : 0f) + (depotQueue != null ? 1f : 0f);
+        float extra = (radarSam ? 1f : 0f) + (depotQueue != null ? 1f : 0f);
         float columns = (movable ? 5.5f : 4f) + extra;
         float gaps = (movable ? 4f : 3f) + extra;
         float width = (selectionMoreRect.width - 28f - (gaps * 6f)) / columns;
@@ -621,22 +620,6 @@ internal sealed partial class CommanderOverlayUi
             }
         }
 
-        if (shield)
-        {
-            x += width + 6f;
-            GUI.enabled = oldEnabled && shieldLive;
-            string shieldTip = shieldLive
-                ? "Raises or lowers the selected Shield Generators' bubbles. A lowered bubble stops nothing but keeps its charge."
-                : "The selected Shield Generator is destroyed. Its bubble is gone for good.";
-            if (CommanderUiTheme.FitWordButton(
-                new Rect(x, y, width, 32f),
-                new GUIContent(!shieldLive ? "NO SHIELD" : shieldOn ? "SHIELD: ON" : "SHIELD: OFF", shieldTip),
-                !shieldLive || shieldOn ? CommanderUiTheme.Button : CommanderUiTheme.SelectedButton))
-            {
-                CommanderLeviathanShieldService.ToggleSelection(selectionService.SelectedUnits);
-            }
-        }
-
         GUI.enabled = oldEnabled;
     }
 
@@ -668,21 +651,21 @@ internal sealed partial class CommanderOverlayUi
         }
 
         const float labelWidth = 70f;
-        const float valueWidth = 80f;
+        const float valueWidth = 165f;
         float x = selectionBarRect.x + 14f;
         float width = selectionBarRect.width - 28f;
         float y = selectionBarRect.yMax - 62f;
         float altitude = air.GetMissionAltitude(lead);
         GUI.Label(
             new Rect(x, y, labelWidth, 20f),
-            new GUIContent("ALTITUDE", "The height to cruise at, from LOW LEVEL up. AUTO leaves it to the game. Drag to change it at any time; it applies at once."),
+            new GUIContent("ALTITUDE", "Drag to set cruise altitude. Helicopters use metres above terrain (up to 3000 m). AUTO uses the mission default. Terrain clearance and landing approaches can override cruise height."),
             CommanderUiTheme.MutedLabel);
         float delta = CommanderAirCommandUi.AltitudeSlider(
             new Rect(x + labelWidth, y + 4f, width - labelWidth - valueWidth - 6f, 12f),
-            altitude);
+            altitude, CommanderAirCommandService.HasRotaryPilot(lead));
         CommanderUiTheme.FitLabel(
             new Rect(x + width - valueWidth, y, valueWidth, 20f),
-            CommanderAirCommandService.FormatTargetAltitude(altitude),
+            $"{CommanderAirCommandService.FormatTargetAltitude(altitude)}  |  {lead.radarAlt:0} m AGL",
             CommanderUiTheme.MutedLabel);
         if (delta == 0f)
         {

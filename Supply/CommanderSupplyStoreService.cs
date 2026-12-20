@@ -524,9 +524,9 @@ internal sealed class CommanderSupplyStoreService : ICommanderTickPersistent, IC
     internal static void ChargeArtilleryRefill(Rearmer rearmer, Unit rearmed, float capacityBefore)
     {
         float drawn = capacityBefore - rearmer.Capacity;
-        if (drawn > 0f && rearmer.Unit != null && IsArtillery(rearmed.definition))
+        if (drawn > 0f && rearmer.attachedUnit != null && IsArtillery(rearmed.definition))
         {
-            SetAmmoKg(rearmer.Unit, rearmer, rearmer.Capacity - (drawn * (ArtilleryAmmoMultiplier - 1f)));
+            SetAmmoKg(rearmer.attachedUnit, rearmer, rearmer.Capacity - (drawn * (ArtilleryAmmoMultiplier - 1f)));
         }
     }
 
@@ -539,7 +539,7 @@ internal sealed class CommanderSupplyStoreService : ICommanderTickPersistent, IC
     /// </summary>
     internal static int TopUpWeapons(Rearmer rearmer, Unit unit)
     {
-        Unit? store = rearmer.Unit;
+        Unit? store = rearmer.attachedUnit;
         if (store == null || unit is Aircraft || unit.disabled || !store.IsServer || unit.weaponStations == null)
         {
             return 0;
@@ -1732,9 +1732,9 @@ internal sealed class CommanderSupplyStoreService : ICommanderTickPersistent, IC
     private static void Rearm(Aircraft aircraft, Airbase? airbase, Loadout? preferred)
     {
         Loadout replacement = new();
-        if (preferred != null && preferred.weapons.Count > 0)
+        if (preferred != null && preferred.mounts.Count > 0)
         {
-            replacement.weapons.AddRange(preferred.weapons);
+            replacement.mounts.AddRange(preferred.mounts);
         }
         else
         {
@@ -1752,7 +1752,7 @@ internal sealed class CommanderSupplyStoreService : ICommanderTickPersistent, IC
                 return;
             }
 
-            replacement.weapons.AddRange(chosen.weapons);
+            replacement.mounts.AddRange(chosen.mounts);
         }
 
         aircraft.Networkloadout = replacement;

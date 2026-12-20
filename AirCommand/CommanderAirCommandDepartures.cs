@@ -228,7 +228,7 @@ internal sealed partial class CommanderAirCommandService
             HangarHoldReleased.Remove(aircraft);
         }
 
-        float moved = outbound ? Vector3.Distance(aircraft.transform.position, aircraft.startPosition.ToLocalPosition()) : float.MaxValue;
+        float moved = outbound ? Vector3.Distance(aircraft.transform.position, run.Origin) : float.MaxValue;
         bool nearHangar = outbound && Vector3.Distance(aircraft.transform.position, run.Origin) < TaxiHangarExitMeters;
 
         // The game holds the nose wheel straight for only the first 10 m, while wide jets are still in
@@ -464,7 +464,7 @@ internal sealed partial class CommanderAirCommandService
             && !aircraft.pilots[0].flightInfo.HasTakenOff
             && TaxiOrigins.TryGetValue(aircraft, out (AIPilotTaxiState? Taxi, Vector3 Origin) run)
             && ReferenceEquals(run.Taxi, taxi)
-            && Vector3.Distance(run.Origin, aircraft.startPosition.ToLocalPosition()) > TaxiHangarExitMeters;
+            && Vector3.Distance(run.Origin, aircraft.transform.position) > TaxiHangarExitMeters;
     }
 
     /// <summary>
@@ -771,7 +771,7 @@ internal sealed partial class CommanderAirCommandService
             || aircraft.pilots[0].flightInfo.HasTakenOff
             || GetFlyingPilotType(aircraft) != Pilot.PilotType.Plane
             || IsLandingTrafficFor(runway, aircraft, groundOnly: false)
-            || runway.CrossingRunwaysInUse())
+            || runway.OtherAircraftUsingRunway(aircraft))
         {
             return false;
         }

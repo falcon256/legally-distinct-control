@@ -33,7 +33,7 @@ internal sealed partial class CommanderAirCommandService
     private const int HeloNoTargetMode = 3;
 
     // A guess at what a loaded helicopter can reach, the slider goes to 12 km.
-    private const float MaxHeloAltitudeMeters = 3000f;
+    internal const float MaxHeloAltitudeMeters = 3000f;
 
     /// <summary><c>AttackMode.GlideBombing</c>. The game enters it as soon as a glide bomb is picked,
     /// 40 km out, and flies straight in from there.</summary>
@@ -147,7 +147,7 @@ internal sealed partial class CommanderAirCommandService
                 return false;
             }
 
-            result = new CombatAI.TargetSearchResults(null!, null!, 0f, false);
+            result = new CombatAI.TargetSearchResults(null!, null!, 0f, false, false);
             return true;
         }
 
@@ -160,7 +160,7 @@ internal sealed partial class CommanderAirCommandService
             || mission.LandingBase != null
             || CommanderSupplyHeliService.Instance?.IsCargoRunAircraft(aircraft) == true)
         {
-            result = new CombatAI.TargetSearchResults(null!, null!, 0f, true);
+            result = new CombatAI.TargetSearchResults(null!, null!, 0f, true, false);
             return true;
         }
 
@@ -179,7 +179,7 @@ internal sealed partial class CommanderAirCommandService
                 // Its forced target too, or the forced-target path strafes it with the gun.
                 mission.ForcedTarget = null;
                 mission.WantsResupply = true;
-                result = new CombatAI.TargetSearchResults(null!, null!, 0f, true);
+                result = new CombatAI.TargetSearchResults(null!, null!, 0f, true, false);
                 return true;
             }
         }
@@ -652,7 +652,7 @@ internal sealed partial class CommanderAirCommandService
     /// 1000 m just before calling it. A cruise height only: the attack modes keep their own. Not for
     /// the enemy's helicopters, whose commander hands out heights meant for aeroplanes.
     /// </summary>
-    internal static void HoldHeloAltitude(Autopilot autopilot, ref float altitudeHold)
+    internal static void HoldHeloAltitude(Autopilot autopilot, ref float altitudeHold, ref bool followTerrain)
     {
         if (Instance == null
             || (Instance.missions.Count == 0 && Instance.autopilotAltitudes.Count == 0)
@@ -684,10 +684,8 @@ internal sealed partial class CommanderAirCommandService
             return;
         }
 
-        altitudeHold = altitude < 0f
-            ? aircraft.GetAircraftParameters().minimumRadarAlt
-            : Mathf.Min(altitude, MaxHeloAltitudeMeters)
-                + ((aircraft.persistentID.Id % 4) * CommanderAirCommandPatches.HeloTransitStaggerMeters);
+        followTerrain = true;
+        altitudeHold = Mathf.Max(aircraft.GetAircraftParameters().minimumRadarAlt, Mathf.Min(altitude, MaxHeloAltitudeMeters));
     }
 
     /// <summary>
@@ -1660,7 +1658,7 @@ internal sealed partial class CommanderAirCommandService
     {
         foreach (WeaponStation station in aircraft.weaponStations)
         {
-            if (IsCombatStation(station) && CombatAI.AnalyzeTarget(station, aircraft, tracking, 0f, distance, 100f).opportunity > 0f)
+            if (IsCombatStation(station) && CombatAI.AnalyzeTarget(station, aircraft, tracking, out _, 0f, distance, 100f).opportunity > 0f)
             {
                 return true;
             }
@@ -1700,7 +1698,7 @@ internal sealed partial class CommanderAirCommandService
         FactionHQ? hq = aircraft.NetworkHQ;
         if (hq == null)
         {
-            return new CombatAI.TargetSearchResults(null!, null!, 0f, true);
+            return new CombatAI.TargetSearchResults(null!, null!, 0f, true, false);
         }
 
         // Dead target: step to the next one the player queued behind it before falling back to the
@@ -1721,14 +1719,14 @@ internal sealed partial class CommanderAirCommandService
         // target the player can see and the faction has not pinned down. Answered here instead.
         if (mission.ForcedTarget != null && PickForcedStation(aircraft, stations, mission) is WeaponStation forcedStation)
         {
-            return new CombatAI.TargetSearchResults(mission.ForcedTarget, forcedStation, 1f, false);
+            return new CombatAI.TargetSearchResults(mission.ForcedTarget, forcedStation, 1f, false, false);
         }
 
         // HOLD FIRE: the commanded target above is all it goes after, and only the FIRE button shoots.
         // Not out of ammo, or it flies home to rearm with full racks.
         if (CommanderMoveService.IsHoldingFire(aircraft))
         {
-            return new CombatAI.TargetSearchResults(null!, null!, 0f, false);
+            return new CombatAI.TargetSearchResults(null!, null!, 0f, false, false);
         }
 
         for (int stationIndex = 0; stationIndex < stations.Count; stationIndex++)
@@ -1801,7 +1799,7 @@ internal sealed partial class CommanderAirCommandService
                     station,
                     aircraft,
                     tracking,
-                    0f,
+                    out _, 0f,
                     range,
                     maxRangeMultiplier: 100f);
                 float score = assessment.GetCombinedScore() / range;
@@ -1839,7 +1837,7 @@ internal sealed partial class CommanderAirCommandService
             }
         }
 
-        return new CombatAI.TargetSearchResults(bestTarget!, bestStation!, bestOpportunity, outOfAmmo);
+        return new CombatAI.TargetSearchResults(bestTarget!, bestStation!, bestOpportunity, outOfAmmo, false);
     }
 
     private void HandleAircraftReturned(Aircraft aircraft)

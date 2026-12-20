@@ -297,14 +297,12 @@ internal sealed class CommanderBuildPreview
     }
 
     /// <summary>
-    /// A standing building that is a real control tower. The Leviathan's Shield Generators and Deep
-    /// beacons are spawned on the tower prefab, so their definition says tower, but they are not one.
+    /// Checks whether the building is a control tower.
     /// </summary>
     internal static bool IsControlTowerUnit(Unit unit)
     {
         return unit.definition is BuildingDefinition definition
-            && IsControlTower(definition)
-            && !CommanderLeviathanDeepService.IsTowerLookalike(unit);
+            && IsControlTower(definition);
     }
 
     /// <summary>

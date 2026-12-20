@@ -52,25 +52,6 @@ internal sealed partial class CommanderAirCommandService
         return null;
     }
 
-    private static WeaponMount? FindMount(HardpointSet set, string key)
-    {
-        if (key.Length == 0 || set.weaponOptions == null)
-        {
-            return null;
-        }
-
-        for (int i = 0; i < set.weaponOptions.Count; i++)
-        {
-            WeaponMount? mount = set.weaponOptions[i];
-            if (mount != null && mount.jsonKey == key)
-            {
-                return mount;
-            }
-        }
-
-        return null;
-    }
-
     private static bool OwnsAirbase(FactionHQ hq, Airbase airbase)
     {
         foreach (Airbase owned in hq.GetAirbases())
@@ -259,10 +240,10 @@ internal sealed partial class CommanderAirCommandService
         GlobalPosition target,
         CommanderRecoveryService.RecoveryMode recovery)
     {
-        string[] keys = new string[loadout.weapons.Count];
+        string[] keys = new string[loadout.mounts.Count];
         for (int i = 0; i < keys.Length; i++)
         {
-            keys[i] = loadout.weapons[i]?.jsonKey ?? string.Empty;
+            keys[i] = CommanderSupplyHeliService.AirStoreKey(loadout.mounts[i]);
         }
 
         if (CommanderNetwork.Forward(
@@ -318,7 +299,15 @@ internal sealed partial class CommanderAirCommandService
             Loadout loadout = new();
             for (int i = 0; i < sets.Length; i++)
             {
-                loadout.weapons.Add(FindMount(sets[i], i < keys.Length ? keys[i] : string.Empty)!);
+                string key = i < keys.Length ? keys[i] : string.Empty;
+                WeaponMount? choice = CommanderSupplyHeliService.ResolveAirStore(sets[i], key);
+                if (key.Length > 0 && choice == null)
+                {
+                    RefuseLaunch("That store or payload is unavailable for this bay.");
+                    return;
+                }
+
+                loadout.mounts.Add(CommanderSupplyHeliService.AirStore(choice));
             }
 
             if (!ValidateMounts(loadout, sets, airbase, hq, out string error))

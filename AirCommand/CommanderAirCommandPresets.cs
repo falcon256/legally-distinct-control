@@ -328,6 +328,11 @@ internal sealed partial class CommanderAirCommandService
     internal string GetPresetLabel(int index)
     {
         LoadoutPreset preset = presets[index];
+        if (preset.Delivery != null)
+        {
+            return $"{preset.Name}   [{preset.Delivery}]\n{preset.Describe(SelectedOption?.HardpointSets)}  |  Select aircraft, then SET LZ";
+        }
+
         string mode = GetModeShortLabel(SelectedMode);
         string tag = index == bestPresetIndex
             ? $"   [BEST FOR {mode}]"
@@ -350,7 +355,7 @@ internal sealed partial class CommanderAirCommandService
             AirHardpointGroup group = option.HardpointGroups[g];
             int set = group.HardpointIndices[0];
             string key = set < preset.MountKeys.Count ? preset.MountKeys[set] : string.Empty;
-            group.Select(group.Mounts.FindIndex(mount => string.Equals(mount.jsonKey, key, StringComparison.Ordinal)));
+            group.Select(group.Mounts.FindIndex(mount => string.Equals(CommanderSupplyHeliService.ChoiceKey(mount), key, StringComparison.Ordinal)));
         }
     }
 
@@ -382,9 +387,9 @@ internal sealed partial class CommanderAirCommandService
 
     private static bool ContainsCargo(Loadout loadout)
     {
-        for (int i = 0; i < loadout.weapons.Count; i++)
+        for (int i = 0; i < loadout.mounts.Count; i++)
         {
-            WeaponMount? mount = loadout.weapons[i];
+            WeaponMount? mount = loadout.mounts[i].WeaponMount;
             if (mount != null && (mount.Cargo || mount.Troops || mount.info?.cargo == true || mount.info?.troops == true))
             {
                 return true;
@@ -495,9 +500,9 @@ internal sealed partial class CommanderAirCommandService
         List<string> keys = new();
         List<int> stores = new();
         string? cargoKey = null;
-        for (int i = 0; i < loadout.weapons.Count; i++)
+        for (int i = 0; i < loadout.mounts.Count; i++)
         {
-            WeaponMount? mount = loadout.weapons[i];
+            WeaponMount? mount = loadout.mounts[i].WeaponMount;
 
             // Guns come from the cannons toggle, not from a pick.
             if (mount == null || mount.info?.gun == true)
@@ -508,7 +513,7 @@ internal sealed partial class CommanderAirCommandService
             string key = GetWeaponTypeKey(mount);
             if (IsCargoMount(mount))
             {
-                cargoKey ??= key;
+                cargoKey ??= CommanderSupplyHeliService.AirStoreKey(loadout.mounts[i]);
                 continue;
             }
 
@@ -650,6 +655,7 @@ internal sealed partial class CommanderAirCommandService
         {
             AddRolePresets(option);
             AddStandardLoadoutPresets(option);
+            AddTransportPresets(option);
         }
 
         AddCustomPresets(option);
@@ -767,12 +773,12 @@ internal sealed partial class CommanderAirCommandService
         ConfigureOptionLoadout(option, primary, secondary, null, balance);
         Loadout loadout = option.BuildLoadout();
         option.Preset = previousPreset;
-        for (int i = 0; primaryOnly && i < loadout.weapons.Count; i++)
+        for (int i = 0; primaryOnly && i < loadout.mounts.Count; i++)
         {
             // Drops the fixed equipment FinishLoadout adds (internal cannons).
-            if (!SameMountType(loadout.weapons[i], primary))
+            if (!SameMountType(loadout.mounts[i].WeaponMount, primary))
             {
-                loadout.weapons[i] = null!;
+                loadout.mounts[i] = NuclearOption.SavedMission.Loadout.Mount.FromWeaponMountSafe(null!);
             }
         }
 
@@ -781,6 +787,41 @@ internal sealed partial class CommanderAirCommandService
         if (!preset.IsEmpty)
         {
             AddPreset(preset);
+        }
+    }
+
+    // One compatible group per preset leaves conflicting bays free. PYLONS can
+    // combine the remaining independent bays with escorts' stores or countermeasures.
+    private void AddTransportPresets(AirMissionOption option)
+    {
+        HashSet<string> seen = new(StringComparer.Ordinal);
+        foreach (AirHardpointGroup group in option.HardpointGroups)
+        {
+            foreach (WeaponMount choice in group.Mounts)
+            {
+                if (!CommanderSupplyHeliService.IsPayloadChoice(choice) || !seen.Add(choice.mountName))
+                {
+                    continue;
+                }
+
+                bool drop = CommanderSupplyHeliService.CargoMountSupportsAirdrop(choice);
+                if (!drop && !IsRotaryAirframe(option.Definition))
+                {
+                    continue;
+                }
+
+                List<string> keys = new(option.HardpointSets.Length);
+                for (int i = 0; i < option.HardpointSets.Length; i++)
+                {
+                    keys.Add(group.HardpointIndices.Contains(i) ? CommanderSupplyHeliService.ChoiceKey(choice) : string.Empty);
+                }
+
+                AddPreset(new LoadoutPreset($"TRANSPORT  {choice.mountName}", keys, custom: false)
+                {
+                    Generated = true,
+                    Delivery = drop ? "AIRDROP" : "LAND",
+                });
+            }
         }
     }
 
@@ -902,6 +943,8 @@ internal sealed partial class CommanderAirCommandService
         /// <summary>Built by the mod from what the airframe carries, rather than authored.</summary>
         internal bool Generated { get; set; }
 
+        internal string? Delivery { get; set; }
+
         /// <summary>Which aircraft a saved preset belongs to; empty for a built-in one.</summary>
         internal string DefinitionKey { get; set; } = string.Empty;
 
@@ -927,8 +970,7 @@ internal sealed partial class CommanderAirCommandService
             List<string> keys = new();
             for (int i = 0; i < sets.Length; i++)
             {
-                WeaponMount? mount = i < loadout.weapons.Count ? loadout.weapons[i] : null;
-                keys.Add(mount != null ? mount.jsonKey : string.Empty);
+                keys.Add(i < loadout.mounts.Count ? CommanderSupplyHeliService.AirStoreKey(loadout.mounts[i]) : string.Empty);
             }
 
             return new LoadoutPreset(name, keys, custom);
@@ -939,7 +981,7 @@ internal sealed partial class CommanderAirCommandService
             Loadout loadout = new();
             for (int i = 0; i < sets.Length; i++)
             {
-                loadout.weapons.Add(FindMount(sets, i)!);
+                loadout.mounts.Add(CommanderSupplyHeliService.AirStore(FindMount(sets, i)));
             }
 
             return loadout;
@@ -1016,17 +1058,7 @@ internal sealed partial class CommanderAirCommandService
                 return null;
             }
 
-            List<WeaponMount>? candidates = sets[index].weaponOptions;
-            for (int i = 0; candidates != null && i < candidates.Count; i++)
-            {
-                if (candidates[i] != null
-                    && string.Equals(candidates[i].jsonKey, MountKeys[index], StringComparison.Ordinal))
-                {
-                    return candidates[i];
-                }
-            }
-
-            return null;
+            return CommanderSupplyHeliService.ResolveAirStore(sets[index], MountKeys[index]);
         }
     }
 }

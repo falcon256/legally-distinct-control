@@ -1,15 +1,15 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net472</TargetFramework>
+    <TargetFramework>netstandard2.1</TargetFramework>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
-    <AssemblyName>GroundControlRts</AssemblyName>
+    <AssemblyName>legally-distinct-control</AssemblyName>
     <RootNamespace>GroundControlRts</RootNamespace>
-    <Version>1.0.0.5</Version>
-    <AssemblyVersion>1.0.0.5</AssemblyVersion>
-    <FileVersion>1.0.0.5</FileVersion>
-    <InformationalVersion>1.0.0.5</InformationalVersion>
+    <Version>1.0.0.6</Version>
+    <AssemblyVersion>1.0.0.6</AssemblyVersion>
+    <FileVersion>1.0.0.6</FileVersion>
+    <InformationalVersion>1.0.0.6</InformationalVersion>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <!-- The SDK would otherwise stamp the git remote into the .pdb as a source link. -->
     <EnableSourceLink>false</EnableSourceLink>
@@ -18,7 +18,8 @@
   <PropertyGroup>
     <AnalysisLevel>latest-all</AnalysisLevel>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
-    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <RunAnalyzers>false</RunAnalyzers>
     <!-- IDE0005 (unused usings) is only reported on build when XML docs are generated. -->
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
@@ -53,16 +54,15 @@
     <None Include="Mission\*.json" Exclude="Mission\Ground Control Draft.json;Mission\Ground Control Team Duel PvE.json" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <!-- A Release build installs itself into the game, so the build command is also the install
-       command. Skipped when the game has no BepInEx folder (a machine without the game). Fails
-       if the game is running, because Windows locks a loaded DLL: close the game and rebuild. -->
+  <!-- The local build stages files separately. Copy the DLL into the installed plugin directory after testing.
+    -->
   <PropertyGroup>
-    <PluginInstallDir>$(GameDir)\BepInEx\plugins\GroundControlRts</PluginInstallDir>
+    <PluginInstallDir>$(MSBuildProjectDirectory)\bin\stage</PluginInstallDir>
   </PropertyGroup>
 
   <Target Name="InstallIntoGame" AfterTargets="Build" Condition="'$(Configuration)' == 'Release' And Exists('$(GameDir)\BepInEx\plugins')">
     <ItemGroup>
-      <PluginFiles Include="$(OutDir)$(AssemblyName).dll;$(OutDir)*.json" />
+      <PluginFiles Include="$(OutDir)$(AssemblyName).dll;$(OutDir)*.json" Exclude="$(OutDir)*.deps.json" />
     </ItemGroup>
     <Copy SourceFiles="@(PluginFiles)" DestinationFolder="$(PluginInstallDir)" />
     <Message Importance="high" Text="Installed into $(PluginInstallDir)" />

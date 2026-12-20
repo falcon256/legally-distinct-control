@@ -601,7 +601,7 @@ internal sealed partial class CommanderEnemyCommanderService
         for (int i = 0; i < loadouts.Length; i++)
         {
             StandardLoadout? candidate = loadouts[i];
-            List<WeaponMount>? mounts = candidate?.loadout?.weapons;
+            List<WeaponMount>? mounts = candidate?.loadout?.mounts.ConvertAll(m => m.WeaponMount);
             if (candidate == null || candidate.disabled || mounts == null)
             {
                 continue;
@@ -652,7 +652,7 @@ internal sealed partial class CommanderEnemyCommanderService
         for (int i = 0; i < count; i++)
         {
             StandardLoadout? candidate = loadouts![i];
-            List<WeaponMount>? mounts = candidate?.loadout?.weapons;
+            List<WeaponMount>? mounts = candidate?.loadout?.mounts.ConvertAll(m => m.WeaponMount);
             if (candidate == null
                 || candidate.disabled
                 || mounts == null
@@ -755,7 +755,7 @@ internal sealed partial class CommanderEnemyCommanderService
         float leastLost = float.MaxValue;
         for (int i = 0; i < sets.Length; i++)
         {
-            WeaponMount? current = loadout.weapons[i];
+            WeaponMount? current = loadout.mounts[i].WeaponMount;
             if (current != null && IsAirOnlyStore(current))
             {
                 return loadout;
@@ -786,11 +786,11 @@ internal sealed partial class CommanderEnemyCommanderService
 
         if (swapAt >= 0)
         {
-            WeaponMount previous = loadout.weapons[swapAt];
-            loadout.weapons[swapAt] = swapIn!;
+            WeaponMount previous = loadout.mounts[swapAt].WeaponMount;
+            loadout.mounts[swapAt] = NuclearOption.SavedMission.Loadout.Mount.FromWeaponMountSafe(swapIn!);
             if (sets[swapAt].BlockedByOtherHardpoint(loadout))
             {
-                loadout.weapons[swapAt] = previous;
+                loadout.mounts[swapAt] = NuclearOption.SavedMission.Loadout.Mount.FromWeaponMountSafe(previous);
             }
         }
 
@@ -816,7 +816,7 @@ internal sealed partial class CommanderEnemyCommanderService
         Loadout loadout = new();
         for (int i = 0; i < sets.Length; i++)
         {
-            loadout.weapons.Add(null!);
+            loadout.mounts.Add(NuclearOption.SavedMission.Loadout.Mount.FromWeaponMountSafe(null!));
         }
 
         for (int i = 0; i < sets.Length; i++)
@@ -840,10 +840,10 @@ internal sealed partial class CommanderEnemyCommanderService
                 continue;
             }
 
-            loadout.weapons[i] = best;
+            loadout.mounts[i] = NuclearOption.SavedMission.Loadout.Mount.FromWeaponMountSafe(best);
             if (sets[i].BlockedByOtherHardpoint(loadout))
             {
-                loadout.weapons[i] = null!;
+                loadout.mounts[i] = NuclearOption.SavedMission.Loadout.Mount.FromWeaponMountSafe(null!);
             }
         }
 
@@ -852,9 +852,9 @@ internal sealed partial class CommanderEnemyCommanderService
 
     private static bool HasAnyStore(Loadout? loadout)
     {
-        for (int i = 0; loadout?.weapons != null && i < loadout.weapons.Count; i++)
+        for (int i = 0; loadout?.mounts != null && i < loadout.mounts.Count; i++)
         {
-            if (loadout.weapons[i] != null)
+            if (loadout.mounts[i].WeaponMount != null)
             {
                 return true;
             }
@@ -866,21 +866,21 @@ internal sealed partial class CommanderEnemyCommanderService
     /// <summary>A copy of the loadout with every pylon that cannot fight aircraft left empty.</summary>
     private static Loadout? StripSurfaceStores(Loadout? source)
     {
-        if (source?.weapons == null)
+        if (source?.mounts == null)
         {
             return source;
         }
 
         Loadout stripped = new();
-        for (int i = 0; i < source.weapons.Count; i++)
+        for (int i = 0; i < source.mounts.Count; i++)
         {
-            WeaponMount? mount = source.weapons[i];
+            WeaponMount? mount = source.mounts[i].WeaponMount;
             bool keep = mount == null
                 || IsAirOnlyStore(mount)
                 || mount.radar
                 || IsJammerMount(mount)
                 || mount.info?.gun == true;
-            stripped.weapons.Add(keep ? mount! : null!);
+            stripped.mounts.Add(NuclearOption.SavedMission.Loadout.Mount.FromWeaponMountSafe(keep ? mount! : null!));
         }
 
         return stripped;
@@ -1237,7 +1237,7 @@ internal sealed partial class CommanderEnemyCommanderService
         StandardLoadout? standard = PickStandardLoadout(definition, hq, null);
         pods = 0;
         HardpointSet[]? sets = definition.unitPrefab?.GetComponent<Aircraft>()?.weaponManager?.hardpointSets;
-        List<WeaponMount>? standardMounts = standard?.loadout?.weapons;
+        List<WeaponMount>? standardMounts = standard?.loadout?.mounts.ConvertAll(m => m.WeaponMount);
         if (sets == null)
         {
             return standard?.loadout;
@@ -1246,7 +1246,7 @@ internal sealed partial class CommanderEnemyCommanderService
         Loadout loadout = new();
         for (int i = 0; i < sets.Length; i++)
         {
-            loadout.weapons.Add(standardMounts != null && i < standardMounts.Count ? standardMounts[i] : null!);
+            loadout.mounts.Add(NuclearOption.SavedMission.Loadout.Mount.FromWeaponMountSafe(standardMounts != null && i < standardMounts.Count ? standardMounts[i] : null!));
         }
 
         for (int i = 0; i < sets.Length; i++)
@@ -1263,11 +1263,11 @@ internal sealed partial class CommanderEnemyCommanderService
             }
 
             // A pylon that another loaded pylon rules out stays as it was.
-            WeaponMount previous = loadout.weapons[i];
-            loadout.weapons[i] = jammer;
+            WeaponMount previous = loadout.mounts[i].WeaponMount;
+            loadout.mounts[i] = NuclearOption.SavedMission.Loadout.Mount.FromWeaponMountSafe(jammer);
             if (sets[i].BlockedByOtherHardpoint(loadout))
             {
-                loadout.weapons[i] = previous;
+                loadout.mounts[i] = NuclearOption.SavedMission.Loadout.Mount.FromWeaponMountSafe(previous);
                 continue;
             }
 
@@ -2179,7 +2179,7 @@ internal sealed partial class CommanderEnemyCommanderService
     /// <summary>The loadout's name, or why it is not the kind that was asked for.</summary>
     private static string DescribeLoadoutKind(StandardLoadout? loadout, bool wantCargo)
     {
-        List<WeaponMount>? mounts = loadout?.loadout?.weapons;
+        List<WeaponMount>? mounts = loadout?.loadout?.mounts.ConvertAll(m => m.WeaponMount);
         if (loadout == null || mounts == null)
         {
             return "none";

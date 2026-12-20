@@ -105,7 +105,7 @@ internal sealed partial class CommanderSupplyHeliService
             null,
             aircraft.Definition,
             new LiveryKey(liveryIndex),
-            loadout,
+            loadout, null!,
             aircraft.Definition.aircraftParameters.DefaultFuelLevel);
         if (!result.Allowed)
         {
@@ -136,7 +136,7 @@ internal sealed partial class CommanderSupplyHeliService
             for (int mountIndex = 0; mountIndex < slot.Mounts.Count; mountIndex++)
             {
                 WeaponMount mount = slot.Mounts[mountIndex];
-                if (mount?.info?.rearmShip == true)
+                if (Array.Exists(GetMountCargo(mount), unit => unit?.unitPrefab?.GetComponentInChildren<Rearmer>(true)?.Naval == true))
                 {
                     selectedSlot = slot;
                     selectedMount = mount;
@@ -155,7 +155,8 @@ internal sealed partial class CommanderSupplyHeliService
         for (int i = 0; i < aircraft.weaponStations.Count; i++)
         {
             WeaponStation station = aircraft.weaponStations[i];
-            if (station?.WeaponInfo?.rearmShip == true && station.Ammo > 0)
+            if (station != null && station.Ammo > 0 && (station.WeaponInfo?.rearmShip == true
+                || station.Weapons.Exists(w => w is UnitCargo bay && bay.shownDefinition?.unitPrefab?.GetComponentInChildren<Rearmer>(true)?.Naval == true)))
             {
                 aircraft.weaponManager.currentWeaponStation = station;
                 return true;
@@ -174,7 +175,7 @@ internal sealed partial class CommanderSupplyHeliService
             return false;
         }
 
-        LastLandingSpotCheckField?.SetValue(state, Time.timeSinceLevelLoad);
+        mission.LastLandingCheck = Time.timeSinceLevelLoad;
         TimeWithoutMissionField?.SetValue(state, 0f);
         AirdropField?.SetValue(state, true);
         TransportModeField?.SetValue(state, AIHeloTransportState.TransportMode.NavalSupply);
@@ -184,16 +185,8 @@ internal sealed partial class CommanderSupplyHeliService
             pilot.flightInfo.EnemyContact = true;
         }
 
-        object? destination = TransportDestinationField?.GetValue(state);
-        if (destination == null || UpdateLzForUnitMethod == null)
-        {
-            return false;
-        }
-
-        DestinationValidMissionField?.SetValue(destination, true);
-        DestinationDropConditionsField?.SetValue(destination, false);
-        UpdateLzForUnitMethod.Invoke(destination, new object[] { aircraft, ship });
-        TransportDestinationField?.SetValue(state, destination);
+        Vector3 velocity = ship.rb != null ? ship.rb.linearVelocity : Vector3.zero;
+        TransportPosition.SetValue(state, ship.GlobalPosition() + (30f * velocity));
         return true;
     }
 

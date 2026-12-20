@@ -712,7 +712,7 @@ internal sealed partial class CommanderEconomyService
         // could see it from (UpdateObstacles looks 200 m out) gets it.
         float reach = preview.GetReach(site.Definition);
         site.BlockerSquares = new List<GridSquare>(BattlefieldGrid.GetGridSquaresInRange(site.Site, reach + 200f));
-        Obstacle obstacle = new(blocker.transform, reach, float.MaxValue);
+        Obstacle obstacle = new(blocker.transform, reach, float.MaxValue, 0);
         for (int i = 0; i < site.BlockerSquares.Count; i++)
         {
             site.BlockerSquares[i].obstacles.Add(obstacle);
@@ -1214,7 +1214,7 @@ internal sealed partial class CommanderEconomyService
             || builder == null
             || hq.factionFunds < cost
             || CommanderUnitCap.IsGroundFull(hq)
-            || !hq.TryGetNearestDepot(site.Site.ToLocalPosition(), AiBuilderDriveMeters, out VehicleDepot depot)
+            || !hq.TryGetNearestDepot(site.Site.ToLocalPosition(), out VehicleDepot depot, AiBuilderDriveMeters)
             || !TryGiveStartingBuilders(hq, depot, 1)
             || !CommanderGameAccess.TrySpend(hq, cost))
         {

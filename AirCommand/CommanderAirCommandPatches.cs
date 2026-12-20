@@ -492,7 +492,7 @@ internal static class CommanderAirCommandPatches
     [HarmonyPrefix]
     private static void AutopilotPlaneAutoAimPrefix(
         AutopilotPlane __instance,
-        ref GlobalPosition destination,
+        ref GlobalPosition __0,
         ref float altitudeHold,
         ref bool aimVelocity,
         ref bool ignoreCollisions,
@@ -500,8 +500,8 @@ internal static class CommanderAirCommandPatches
         ref float bankAllowed,
         ref bool followTerrain)
     {
-        CommanderAirCommandService.ApplyFlare(__instance, ref destination, ref altitudeHold, aimVelocity, ref bankAllowed);
-        CommanderAirTerrainGuard.Apply(__instance, ref destination, ref aimVelocity, ref ignoreCollisions, ref effort, ref bankAllowed, ref followTerrain);
+        CommanderAirCommandService.ApplyFlare(__instance, ref __0, ref altitudeHold, aimVelocity, ref bankAllowed);
+        CommanderAirTerrainGuard.Apply(__instance, ref __0, ref aimVelocity, ref ignoreCollisions, ref effort, ref bankAllowed, ref followTerrain);
     }
 
     [HarmonyPatch(
@@ -509,11 +509,19 @@ internal static class CommanderAirCommandPatches
         nameof(AutopilotHelo.AutoAim),
         new[] { typeof(GlobalPosition), typeof(float), typeof(Vector3), typeof(Vector3), typeof(bool) })]
     [HarmonyPrefix]
-    private static bool AutopilotHeloAutoAimPrefix(AutopilotHelo __instance, ref GlobalPosition destination, ref float altitudeHold)
+    private static bool AutopilotHeloAutoAimPrefix(AutopilotHelo __instance, ref GlobalPosition __0, ref float altitudeHold, ref bool followTerrain)
     {
-        CommanderHeloRoadRoute.Apply(__instance, ref destination);
-        CommanderAirCommandService.HoldHeloAltitude(__instance, ref altitudeHold);
+        CommanderHeloRoadRoute.Apply(__instance, ref __0);
+        CommanderAirCommandService.HoldHeloAltitude(__instance, ref altitudeHold, ref followTerrain);
         return CommanderAirTerrainGuard.ApplyRotor(__instance);
+    }
+
+    [HarmonyPatch(typeof(AutopilotTiltwing), nameof(AutopilotTiltwing.AutoAim),
+        new[] { typeof(GlobalPosition), typeof(float), typeof(Vector3), typeof(Vector3), typeof(bool) })]
+    [HarmonyPrefix]
+    private static void TiltwingCruisePrefix(AutopilotTiltwing __instance, ref float altitudeHold, ref bool followTerrain)
+    {
+        CommanderAirCommandService.HoldHeloAltitude(__instance, ref altitudeHold, ref followTerrain);
     }
 
     /// <summary>
@@ -553,9 +561,9 @@ internal static class CommanderAirCommandPatches
 
     [HarmonyPatch(typeof(Autopilot), nameof(Autopilot.Hover))]
     [HarmonyPrefix]
-    private static void AutopilotHoverPrefix(Autopilot __instance, ref GlobalPosition destination, ref float altitudeHold)
+    private static void AutopilotHoverPrefix(Autopilot __instance, ref GlobalPosition __0, ref float altitudeHold)
     {
-        CommanderAirTerrainGuard.ApplyTransportHover(__instance, ref destination, ref altitudeHold);
+        CommanderAirTerrainGuard.ApplyTransportHover(__instance, ref __0, ref altitudeHold);
     }
 
     /// <summary>

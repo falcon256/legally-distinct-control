@@ -1,5 +1,14 @@
 ﻿# Changelog
 
+## legally-distinct-control 1.0.0.6 preview
+
+- Updated game integration for Nuclear Option 0.35.
+- Added payload presets, cargo release checks, terrain look-ahead and in-flight altitude control.
+- Added a separate Inland scenario and local dock launches.
+- Removed dependencies on the unpublished Leviathan event.
+
+# Upstream history
+
 ## Unreleased
 
 ### Added

@@ -619,9 +619,10 @@ internal sealed partial class CommanderAirCommandService : ICommanderActivate, I
 
     internal float GetMissionAltitude(Aircraft aircraft)
     {
-        return missions.TryGetValue(aircraft, out AirMission mission) ? mission.TargetAltitude
+        float requested = missions.TryGetValue(aircraft, out AirMission mission) ? mission.TargetAltitude
             : autopilotAltitudes.TryGetValue(aircraft, out float altitude) ? altitude
             : 0f;
+        return requested > MaxHeloAltitudeMeters && HasRotaryPilot(aircraft) ? MaxHeloAltitudeMeters : requested;
     }
 
     /// <summary>Re-flies a package that is already up at a different height.</summary>
@@ -637,6 +638,12 @@ internal sealed partial class CommanderAirCommandService : ICommanderActivate, I
     /// </summary>
     internal void SetMissionAltitude(Aircraft aircraft, float altitude)
     {
+        altitude = ClampTargetAltitude(altitude);
+        if (IsRotary(aircraft))
+        {
+            altitude = Mathf.Min(altitude, MaxHeloAltitudeMeters);
+        }
+
         // Set on a guest too: its slider reads this copy, and autopilot heights are not synced.
         if (missions.TryGetValue(aircraft, out AirMission? mission))
         {

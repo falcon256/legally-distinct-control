@@ -177,8 +177,8 @@ internal static class CommanderCameraPatches
     [HarmonyPatch(typeof(LevelInfo), "UpdateTimeOfDayLighting")]
     internal static class CommanderNightVisionFillPatch
     {
-        private static readonly AccessTools.FieldRef<NightVision, bool> Active =
-            AccessTools.FieldRefAccess<NightVision, bool>("nightVisActive");
+        private static readonly AccessTools.FieldRef<NightVision, UnityEngine.Rendering.Volume> Active =
+            AccessTools.FieldRefAccess<NightVision, UnityEngine.Rendering.Volume>("postProcessing");
 
         private static readonly System.Action<LevelInfo, bool> Refresh =
             AccessTools.MethodDelegate<System.Action<LevelInfo, bool>>(
@@ -204,7 +204,7 @@ internal static class CommanderCameraPatches
 
         internal static void Postfix()
         {
-            if (NightVision.i == null || !Active(NightVision.i))
+            if (NightVision.i == null || Active(NightVision.i) == null || !Active(NightVision.i).enabled)
             {
                 floor = 0f;
                 return;

@@ -699,7 +699,7 @@ internal sealed partial class CommanderAirCommandUi
 
         if (GUI.Button(
             new Rect(18f + half, y, half, 26f),
-            new GUIContent("PYLONS", "Every set of hardpoints by hand, starting from the chosen preset."),
+            new GUIContent("PYLONS", "Choose stores and cargo for each bay. Start from a TRANSPORT preset, then pick payloads by name."),
             !presets ? CommanderUiTheme.SelectedButton : CommanderUiTheme.Button))
         {
             service.SetAdvancedLoadout(true);

@@ -1628,7 +1628,7 @@ internal sealed partial class CommanderEconomyService
 
         // Half the darts beside the depot, where the builders stand. Gold mines stay on their ring, so
         // one sortie cannot kill the economy.
-        if (!goldMine && hq.TryGetNearestDepot(anchor.ToLocalPosition(), radius, out VehicleDepot depot))
+        if (!goldMine && hq.TryGetNearestDepot(anchor.ToLocalPosition(), out VehicleDepot depot, radius))
         {
             GlobalPosition door = depot.transform.GlobalPosition();
             for (int attempt = 0; attempt < EnemyMineSiteAttempts / 2; attempt++)

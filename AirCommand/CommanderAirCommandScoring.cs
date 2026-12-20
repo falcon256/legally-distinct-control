@@ -230,9 +230,9 @@ internal sealed partial class CommanderAirCommandService
         float radarRange = 0f;
         float jammerRange = 0f;
         int remainingLaserTargets = GetLaserTargetCapacity(loadout, aircraftDefinition);
-        for (int i = 0; i < loadout.weapons.Count; i++)
+        for (int i = 0; i < loadout.mounts.Count; i++)
         {
-            WeaponMount? mount = loadout.weapons[i];
+            WeaponMount? mount = loadout.mounts[i].WeaponMount;
             if (mount == null)
             {
                 continue;
@@ -447,9 +447,9 @@ internal sealed partial class CommanderAirCommandService
             capacity = Mathf.Max(capacity, builtIn.GetMaxTargets());
         }
 
-        for (int i = 0; i < loadout.weapons.Count; i++)
+        for (int i = 0; i < loadout.mounts.Count; i++)
         {
-            LaserDesignator? mounted = loadout.weapons[i]?.prefab?.GetComponentInChildren<LaserDesignator>(true);
+            LaserDesignator? mounted = loadout.mounts[i].WeaponMount?.prefab?.GetComponentInChildren<LaserDesignator>(true);
             if (mounted != null)
             {
                 capacity = Mathf.Max(capacity, mounted.GetMaxTargets());
@@ -539,15 +539,15 @@ internal sealed partial class CommanderAirCommandService
         Aircraft? aircraft = definition.unitPrefab != null
             ? definition.unitPrefab.GetComponent<Aircraft>()
             : null;
-        int hardpointCount = aircraft?.weaponManager?.hardpointSets?.Length ?? loadout.weapons.Count;
-        while (loadout.weapons.Count < hardpointCount)
+        int hardpointCount = aircraft?.weaponManager?.hardpointSets?.Length ?? loadout.mounts.Count;
+        while (loadout.mounts.Count < hardpointCount)
         {
-            loadout.weapons.Add(null!);
+            loadout.mounts.Add(NuclearOption.SavedMission.Loadout.Mount.FromWeaponMountSafe(null!));
         }
 
-        if (loadout.weapons.Count > hardpointCount)
+        if (loadout.mounts.Count > hardpointCount)
         {
-            loadout.weapons.RemoveRange(hardpointCount, loadout.weapons.Count - hardpointCount);
+            loadout.mounts.RemoveRange(hardpointCount, loadout.mounts.Count - hardpointCount);
         }
     }
 

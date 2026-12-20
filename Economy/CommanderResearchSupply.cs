@@ -54,7 +54,7 @@ internal sealed partial class CommanderEconomyService
 
         foreach (Rearmer rearmer in Object.FindObjectsOfType<Rearmer>())
         {
-            Unit unit = rearmer.Unit;
+            Unit unit = rearmer.attachedUnit;
             if (!IsSupplyTransport(unit) || unit.disabled)
             {
                 continue;

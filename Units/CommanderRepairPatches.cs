@@ -89,7 +89,7 @@ internal static class CommanderRepairPatches
             direction.y = 0f;
             if (direction.sqrMagnitude > 0.01f)
             {
-                GlobalPosition waypoint = nearest.startPosition - (nearest.maxRadius * 2f * direction.normalized);
+                GlobalPosition waypoint = nearest.GlobalPosition() - (nearest.maxRadius * 2f * direction.normalized);
                 commandable.UnitCommand?.SetDestination(waypoint, playerCommand: false);
             }
         }
@@ -117,7 +117,7 @@ internal static class CommanderRepairPatches
                 continue;
             }
 
-            float distance = FastMath.SquareDistance(repairerUnit.GlobalPosition(), candidate.startPosition);
+            float distance = FastMath.SquareDistance(repairerUnit.GlobalPosition(), candidate.GlobalPosition());
             if (distance < nearestDistance)
             {
                 nearestDistance = distance;

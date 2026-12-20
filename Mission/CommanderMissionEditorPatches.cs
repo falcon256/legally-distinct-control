@@ -13,11 +13,11 @@ using Object = UnityEngine.Object;
 namespace GroundControlRts;
 
 /// <summary>
-/// Ground Control in the game's own mission editor, so players can make their own GC RTS maps:
-/// a GC RTS tab in the unit placement panel (gold mine, gas export terminal, fuel exchange, naval
+/// Ground Control in the game's own mission editor, so players can make their own LDC maps:
+/// a LDC tab in the unit placement panel (gold mine, gas export terminal, fuel exchange, naval
 /// dock, enrichment plant and a factory for every ground unit, aircraft and ship) beside Aircraft, Vehicles and
-/// Buildings, and a Ground Control RTS section at the bottom of Mission Settings: the toggle that
-/// turns the full mod on for the map, the map's own rules, and every GC RTS Settings option of
+/// Buildings, and a legally-distinct-control section at the bottom of Mission Settings: the toggle that
+/// turns the full mod on for the map, the map's own rules, and every LDC Settings option of
 /// Customize Mission, saved with the map, and the map's own unit prices.
 /// </summary>
 /// <remarks>
@@ -34,7 +34,7 @@ internal static class CommanderMissionEditorPatches
     /// <summary>The key in <c>NewUnitPanel.unitProviders</c>, and what its sticky tab remembers.</summary>
     private const string TabKey = "groundControlRts";
 
-    /// <summary>The GC RTS tab's list, in dropdown order. A prefab can be several entries (one hall
+    /// <summary>The LDC tab's list, in dropdown order. A prefab can be several entries (one hall
     /// for many factories), so a placement is matched by the dropdown's index, not its definition.</summary>
     private static readonly List<TabEntry> TabEntries = new();
 
@@ -50,7 +50,7 @@ internal static class CommanderMissionEditorPatches
     {
         if (___otherUnits == null)
         {
-            CommanderPlugin.Log.LogWarning("The editor's unit panel has changed shape; the GC RTS tab was not added.");
+            CommanderPlugin.Log.LogWarning("The editor's unit panel has changed shape; the LDC tab was not added.");
             return;
         }
 
@@ -60,7 +60,7 @@ internal static class CommanderMissionEditorPatches
         tab.transform.SetSiblingIndex((___airbase != null ? ___airbase.transform : ___otherUnits.transform).GetSiblingIndex() + 1);
         tab.onClick = new Button.ButtonClickedEvent();
         tab.onClick.AddListener(() => OpenTab(__instance, tab));
-        tab.GetComponent<ShowHoverText>()?.SetText("Ground Control RTS");
+        tab.GetComponent<ShowHoverText>()?.SetText("legally-distinct-control");
         DrawTabIcon(tab, __instance.GetComponentInChildren<TextMeshProUGUI>(true));
 
         if (Traverse.Create(typeof(NewUnitPanel)).Field("stickyTab").GetValue<string>() == TabKey)
@@ -112,7 +112,7 @@ internal static class CommanderMissionEditorPatches
     {
         if (!EnsureProvider())
         {
-            CommanderPlugin.Log.LogWarning("No GC RTS building prefabs were found; the GC RTS tab is empty.");
+            CommanderPlugin.Log.LogWarning("No LDC building prefabs were found; the LDC tab is empty.");
             return;
         }
 
@@ -203,8 +203,8 @@ internal static class CommanderMissionEditorPatches
     }
 
     /// <summary>
-    /// Names what the GC RTS tab just placed after its role, the same way the panel's own name field
-    /// renames a unit, and tags the map: a gold mine on a map that is not a GC RTS map would do nothing.
+    /// Names what the LDC tab just placed after its role, the same way the panel's own name field
+    /// renames a unit, and tags the map: a gold mine on a map that is not a LDC map would do nothing.
     /// A factory is set to make its unit through the game's own <c>factoryOptions</c>, the same field
     /// the editor's Factory panel writes, so it can be changed there afterwards.
     /// </summary>
@@ -247,11 +247,11 @@ internal static class CommanderMissionEditorPatches
     }
 
     /// <summary>
-    /// The Ground Control RTS section, below the game's own rows in the editor's Mission Settings:
+    /// The legally-distinct-control section, below the game's own rows in the editor's Mission Settings:
     /// copies of the Allow Respawn row (toggles) and the Starting Rank row (sliders). Only in the
     /// editor: the same tab is the Mission Parameters column of Customize Mission, where the mod has
     /// its own page. Every row is a tag (<see cref="CommanderMapSettings"/>): the map's value, which
-    /// Customize Mission's GC RTS Settings page can change for one match, as the game's own tabs do.
+    /// Customize Mission's LDC Settings page can change for one match, as the game's own tabs do.
     /// </summary>
     [HarmonyPatch(typeof(MissionSettingsTab), "Awake")]
     [HarmonyPostfix]
@@ -266,8 +266,8 @@ internal static class CommanderMissionEditorPatches
         MapRows.Clear();
         Transform column = RowOf(___respawnToggle.transform).parent;
         Transform last = column.GetChild(column.childCount - 1);
-        AddHeader(ref last, ___startingRankLabel, "Ground Control RTS");
-        mapToggle = AddToggleRow(___respawnToggle, ref last, "Ground Control RTS", on =>
+        AddHeader(ref last, ___startingRankLabel, "legally-distinct-control");
+        mapToggle = AddToggleRow(___respawnToggle, ref last, "legally-distinct-control", on =>
         {
             if (MissionManager.CurrentMission != null)
             {
@@ -301,7 +301,7 @@ internal static class CommanderMissionEditorPatches
         });
         if (___startingRankSlider == null)
         {
-            CommanderPlugin.Log.LogWarning("The editor's Mission Settings have changed shape; the GC RTS sliders were not added.");
+            CommanderPlugin.Log.LogWarning("The editor's Mission Settings have changed shape; the LDC sliders were not added.");
             return;
         }
 
@@ -316,7 +316,7 @@ internal static class CommanderMissionEditorPatches
         Row("AI income per minute", CommanderMapSettings.AiIncomePrefix, string.Empty, 21, i => i * 25, i => Number(i * 25), 0);
         Row("Base income per minute", CommanderMapSettings.BaseIncomePrefix, string.Empty, 41, i => i * 25, i => Number(i * 25), 0);
 
-        // Customize Mission's GC RTS Settings page, in its order, at the mod's defaults.
+        // Customize Mission's LDC Settings page, in its order, at the mod's defaults.
         Row("AI Commanders", CommanderMapSettings.AiCommandersPrefix, string.Empty, CommanderEnemyCommanderService.AiCommandersBoth + 1, i => i, CommanderMissionSettingsPatches.AiCommandersLabel, CommanderEnemyCommanderService.AiCommandersEnemy);
         Row("Enemy Difficulty", CommanderMapSettings.EnemyDifficultyPrefix, string.Empty, CommanderEnemyCommanderService.DifficultyChallenging + 1, i => i, CommanderEnemyCommanderService.GetDifficultyLabel, CommanderEnemyCommanderService.DifficultyNormal);
         Row("Enemy AI also runs teams with players", CommanderMapSettings.HumanTeamsPrefix, string.Empty, 2, i => i, OffOn, 0);
@@ -398,7 +398,7 @@ internal static class CommanderMissionEditorPatches
         }
     }
 
-    /// <summary>Changes a map rule, ticks Ground Control RTS (a rule on a map that is not a GC RTS
+    /// <summary>Changes a map rule, ticks legally-distinct-control (a rule on a map that is not a LDC
     /// map does nothing) and redraws the rows.</summary>
     private static void Write(Action<Mission> change)
     {
@@ -574,7 +574,7 @@ internal static class CommanderMissionEditorPatches
         return node;
     }
 
-    /// <summary>One line of the GC RTS tab. <c>Production</c> is a factory's product (a jsonKey, or
+    /// <summary>One line of the LDC tab. <c>Production</c> is a factory's product (a jsonKey, or
     /// the warhead line), null for a building the economy adopts by its GC name.</summary>
     private sealed class TabEntry
     {

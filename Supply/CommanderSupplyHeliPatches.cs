@@ -21,12 +21,6 @@ internal static class CommanderSupplyHeliPatches
         CommanderSupplyHeliService.NotifyFactionUnitRegistered(__instance, unit);
     }
 
-    [HarmonyPatch(typeof(AIHeloTransportState), "SearchForLandingSpot")]
-    [HarmonyPrefix]
-    private static bool SearchForLandingSpotPrefix(AIHeloTransportState __instance)
-    {
-        return !CommanderSupplyHeliService.TryOverrideTransportTarget(__instance);
-    }
 
     [HarmonyPatch(typeof(AIHeloTransportState), nameof(AIHeloTransportState.FixedUpdateState))]
     [HarmonyPrefix]
@@ -34,6 +28,28 @@ internal static class CommanderSupplyHeliPatches
     {
         CommanderSupplyHeliService.TryOverrideTransportTarget(__instance);
         CommanderSupplyHeliService.TickHoverUnload(__instance);
+    }
+
+    [HarmonyPatch(typeof(AIHeloTransportState), "ChooseMission")]
+    [HarmonyPrefix]
+    private static bool ChooseMissionPrefix(AIHeloTransportState __instance, Aircraft ___aircraft, ref WeaponStation ___cargoWeaponStation)
+    {
+        return !CommanderSupplyHeliService.BeginAssignedRun(__instance, ___aircraft, ref ___cargoWeaponStation);
+    }
+
+    [HarmonyPatch(typeof(AIHeloTransportState), "ChooseTransportMode")]
+    [HarmonyPrefix]
+    private static bool ChooseModePrefix(AIHeloTransportState __instance, Aircraft ___aircraft)
+    {
+        return ___aircraft == null || ___aircraft.disabled
+            || !CommanderSupplyHeliService.TryOverrideTransportTarget(__instance);
+    }
+
+    [HarmonyPatch(typeof(AIHeloTransportState), "RunTransportMode")]
+    [HarmonyPrefix]
+    private static bool RunModePrefix(AIHeloTransportState __instance, Aircraft ___aircraft, ref float ___targetAlt)
+    {
+        return !CommanderSupplyHeliService.FlyAssignedRoute(__instance, ___aircraft, ref ___targetAlt);
     }
 
     [HarmonyPatch(typeof(AIHeloTransportState), "EjectionCheck")]
@@ -92,15 +108,13 @@ internal static class CommanderSupplyHeliPatches
         CommanderSupplyHeliService.TryOverrideAssignedNearestAirbase(__instance);
     }
 
-    [HarmonyPatch(typeof(MountedCargo), nameof(MountedCargo.ActivateCargoVehicle))]
+    [HarmonyPatch(typeof(Spawner), nameof(Spawner.SpawnUnit), new[] { typeof(UnitDefinition), typeof(Vector3), typeof(Quaternion), typeof(Vector3), typeof(Unit), typeof(NuclearOption.Networking.Player) })]
     [HarmonyPostfix]
-    private static void ActivateCargoVehiclePostfix(
-        MountedCargo __instance,
-        Unit cargoUnit)
+    private static void CargoSpawned(Unit __4, Unit __result)
     {
-        if (__instance.attachedUnit is Aircraft aircraft && cargoUnit != null)
+        if (__4 is Aircraft aircraft && (__result is GroundVehicle || __result is Container))
         {
-            CommanderSupplyHeliService.NotifyCargoActivated(aircraft, cargoUnit);
+            CommanderSupplyHeliService.NotifyCargoActivated(aircraft, __result);
         }
     }
 
@@ -108,43 +122,43 @@ internal static class CommanderSupplyHeliPatches
         typeof(AutopilotHelo),
         nameof(AutopilotHelo.AutoAim),
         new Type[] { typeof(GlobalPosition), typeof(float), typeof(Vector3), typeof(Vector3), typeof(bool) })]
-    [HarmonyPrefix]
+    [HarmonyPrefix, HarmonyPriority(Priority.Last)]
     private static void HeloAutoAimPrefix(
         AutopilotHelo __instance,
-        GlobalPosition destination,
+        ref GlobalPosition __0,
         ref float altitudeHold,
-        bool followTerrain)
+        ref bool followTerrain)
     {
         CommanderSupplyHeliService.PrepareAssignedTerrainFlight(
             __instance,
-            destination,
+            ref __0,
             ref altitudeHold,
-            followTerrain);
+            ref followTerrain);
     }
 
     [HarmonyPatch(
         typeof(AutopilotTiltwing),
         nameof(AutopilotTiltwing.AutoAim),
         new Type[] { typeof(GlobalPosition), typeof(float), typeof(Vector3), typeof(Vector3), typeof(bool) })]
-    [HarmonyPrefix]
+    [HarmonyPrefix, HarmonyPriority(Priority.Last)]
     private static void TiltwingAutoAimPrefix(
         AutopilotTiltwing __instance,
-        GlobalPosition destination,
+        ref GlobalPosition __0,
         ref float altitudeHold,
-        bool followTerrain)
+        ref bool followTerrain)
     {
         CommanderSupplyHeliService.PrepareAssignedTerrainFlight(
             __instance,
-            destination,
+            ref __0,
             ref altitudeHold,
-            followTerrain);
+            ref followTerrain);
     }
 
     [HarmonyPatch(typeof(Autopilot), nameof(Autopilot.Hover))]
     [HarmonyPrefix]
-    private static void HoverPrefix(Autopilot __instance, GlobalPosition destination, ref float altitudeHold)
+    private static void HoverPrefix(Autopilot __instance, GlobalPosition __0, ref float altitudeHold)
     {
-        CommanderSupplyHeliService.HoldCargoRunHoverClearance(__instance, destination, ref altitudeHold);
+        CommanderSupplyHeliService.HoldCargoRunHoverClearance(__instance, __0, ref altitudeHold);
     }
 
     [HarmonyPatch(typeof(SwivelDuctSystem), "FixedUpdate")]

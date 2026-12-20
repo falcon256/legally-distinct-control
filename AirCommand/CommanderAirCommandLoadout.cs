@@ -78,9 +78,9 @@ internal sealed partial class CommanderAirCommandService
         }
 
         float cost = 0f;
-        for (int i = 0; i < loadout.weapons.Count && i < sets.Length; i++)
+        for (int i = 0; i < loadout.mounts.Count && i < sets.Length; i++)
         {
-            WeaponMount? mount = loadout.weapons[i];
+            WeaponMount? mount = loadout.mounts[i].WeaponMount;
             if (mount == null)
             {
                 continue;
@@ -90,7 +90,8 @@ internal sealed partial class CommanderAirCommandService
             cost += sets[i].hardpoints.Count * perHardpoint;
         }
 
-        return Mathf.Max(0f, cost) * CommanderEconomyService.MunitionsFactor(hq);
+        return Mathf.Max(0f, cost) * CommanderEconomyService.MunitionsFactor(hq)
+            + CommanderSupplyHeliService.GetCargoCost(definition, loadout);
     }
 
     /// <summary>
@@ -137,7 +138,9 @@ internal sealed partial class CommanderAirCommandService
         List<string> tags = new();
         if (IsCargoMount(mount))
         {
-            tags.Add("CARGO");
+            tags.Add(CommanderSupplyHeliService.IsPayloadChoice(mount)
+                ? CommanderSupplyHeliService.CargoMountSupportsAirdrop(mount) ? "AIRDROP" : "LAND"
+                : "CARGO");
         }
 
         if (mount.radar || mount.prefab?.GetComponentInChildren<Radar>(true) != null)
@@ -313,9 +316,9 @@ internal sealed partial class CommanderAirCommandService
     /// <summary>Whether a mission of this mode will fire anything on this loadout.</summary>
     private static bool CarriesWeaponFor(Loadout loadout, AirCommandMode mode)
     {
-        for (int i = 0; i < loadout.weapons.Count; i++)
+        for (int i = 0; i < loadout.mounts.Count; i++)
         {
-            WeaponMount? mount = loadout.weapons[i];
+            WeaponMount? mount = loadout.mounts[i].WeaponMount;
             if (mount?.info != null && !IsCargoMount(mount) && IsWeaponEligible(mount.info, mode))
             {
                 return true;
@@ -749,6 +752,11 @@ internal sealed partial class CommanderAirCommandService
 
     private static string GetWeaponTypeKey(WeaponMount mount)
     {
+        if (CommanderSupplyHeliService.IsPayloadChoice(mount))
+        {
+            return CommanderSupplyHeliService.ChoiceKey(mount);
+        }
+
         SpecialAirSystem specialSystem = GetSpecialAirSystem(mount);
         if (specialSystem == SpecialAirSystem.RadarJammer)
         {
@@ -805,6 +813,11 @@ internal sealed partial class CommanderAirCommandService
 
     private static string GetWeaponTypeName(WeaponMount mount)
     {
+        if (CommanderSupplyHeliService.IsPayloadChoice(mount))
+        {
+            return mount.mountName;
+        }
+
         SpecialAirSystem specialSystem = GetSpecialAirSystem(mount);
         if (specialSystem == SpecialAirSystem.RadarJammer)
         {
@@ -871,6 +884,21 @@ internal sealed partial class CommanderAirCommandService
 
             if (availableOnEveryMirroredSet && !result.Contains(mount))
             {
+                if (mount.Cargo)
+                {
+                    foreach (WeaponMount choice in CommanderSupplyHeliService.GetCargoMounts(sets[indices[0]]))
+                    {
+                        if (CommanderSupplyHeliService.OriginalBay(choice) == mount
+                            && indices.TrueForAll(i => CommanderSupplyHeliService.ResolveAirStore(
+                                sets[i], CommanderSupplyHeliService.ChoiceKey(choice)) == choice))
+                        {
+                            result.Add(choice);
+                        }
+                    }
+
+                    continue;
+                }
+
                 result.Add(mount);
             }
         }
@@ -946,7 +974,7 @@ internal sealed partial class CommanderAirCommandService
     private static float ScoreMount(WeaponMount mount, AirCommandMode mode)
     {
         Loadout loadout = new();
-        loadout.weapons.Add(mount);
+        loadout.mounts.Add(NuclearOption.SavedMission.Loadout.Mount.FromWeaponMountSafe(mount));
         return ScoreLoadout(loadout, mode);
     }
 
@@ -1032,9 +1060,9 @@ internal sealed partial class CommanderAirCommandService
     private static bool ValidateMounts(
         Loadout loadout, HardpointSet[] sets, Airbase airbase, FactionHQ hq, out string error)
     {
-        for (int i = 0; i < loadout.weapons.Count; i++)
+        for (int i = 0; i < loadout.mounts.Count; i++)
         {
-            WeaponMount? mount = loadout.weapons[i];
+            WeaponMount? mount = loadout.mounts[i].WeaponMount;
             if (mount == null)
             {
                 continue;
@@ -1047,6 +1075,12 @@ internal sealed partial class CommanderAirCommandService
             }
 
             HardpointSet set = sets[i];
+            if (mount.Cargo && !(loadout.mounts[i].CargoLoad?.CarriedUnits.Count > 0))
+            {
+                error = "Empty cargo bay. Select a TRANSPORT preset or choose a payload in PYLONS.";
+                return false;
+            }
+
             if (!WeaponChecker.MountAllowedHardpoint(mount, set)
                 || !WeaponChecker.MountAllowedConflict(set, loadout)
                 || !WeaponChecker.MountAllowedHQ(mount, hq)

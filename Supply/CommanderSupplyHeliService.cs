@@ -32,25 +32,93 @@ internal sealed partial class CommanderSupplyHeliService : ICommanderActivate, I
 
     private static readonly FieldInfo? AircraftField = AccessTools.Field(typeof(PilotBaseState), "aircraft");
     private static readonly FieldInfo? PilotField = AccessTools.Field(typeof(PilotBaseState), "pilot");
-    private static readonly FieldInfo? LastLandingSpotCheckField = AccessTools.Field(typeof(AIHeloTransportState), "lastLandingSpotCheck");
-    private static readonly FieldInfo? TouchedDownTimeField = AccessTools.Field(typeof(AIHeloTransportState), "touchedDownTime");
     private static readonly FieldInfo? TimeWithoutMissionField = AccessTools.Field(typeof(AIHeloTransportState), "timeWithoutMission");
     private static readonly FieldInfo? AirdropField = AccessTools.Field(typeof(AIHeloTransportState), "airdrop");
     private static readonly FieldInfo? TransportModeField = AccessTools.Field(typeof(AIHeloTransportState), "transportMode");
-    private static readonly FieldInfo? TransportDestinationField = AccessTools.Field(typeof(AIHeloTransportState), "transportDestination");
-    private static readonly Type? TransportDestinationType = typeof(AIHeloTransportState).GetNestedType("TransportDestination", BindingFlags.NonPublic);
-    private static readonly FieldInfo? DestinationValidMissionField = AccessTools.Field(TransportDestinationType, "validMission");
-    private static readonly FieldInfo? DestinationDropConditionsField = AccessTools.Field(TransportDestinationType, "dropConditionsMet");
-    private static readonly FieldInfo? DestinationTouchdownField = AccessTools.Field(TransportDestinationType, "touchdownPoint");
-    private static readonly FieldInfo? DestinationEnemyPositionField = AccessTools.Field(TransportDestinationType, "enemyPosition");
-    private static readonly FieldInfo? DestinationLzField = AccessTools.Field(TransportDestinationType, "LZ");
+    private static readonly FieldInfo? TransportDestinationField = AccessTools.Field(typeof(AIHeloTransportState), "touchdownPlan");
+    private static readonly Type? TransportDestinationType = typeof(AIHeloTransportState).GetNestedType("TouchdownPlan", BindingFlags.NonPublic);
+    private static readonly FieldInfo? DestinationTouchdownField = AccessTools.Field(TransportDestinationType, "touchdownPosition");
+    private static readonly FieldInfo? DestinationLzField = AccessTools.Field(TransportDestinationType, "transportPosition");
     private static readonly FieldInfo? DestinationSlopeField = AccessTools.Field(TransportDestinationType, "slope");
     private static readonly FieldInfo? DestinationAttemptsField = AccessTools.Field(TransportDestinationType, "touchdownPointAttempts");
-    private static readonly MethodInfo? UpdateTouchdownPointMethod = AccessTools.Method(TransportDestinationType, "UpdateTouchdownPoint");
-    private static readonly MethodInfo? UpdateLzForUnitMethod = AccessTools.Method(
-        TransportDestinationType,
-        "UpdateLZ",
-        new[] { typeof(Aircraft), typeof(Unit) });
+    private static readonly MethodInfo? UpdateTouchdownPointMethod = AccessTools.Method(TransportDestinationType, "PlanTouchdown");
+    private static readonly FieldInfo TransportPosition = AccessTools.Field(typeof(AIHeloTransportState), "transportPosition");
+    private static readonly Action<AIHeloTransportState, float> ManageLanding =
+        AccessTools.MethodDelegate<Action<AIHeloTransportState, float>>(AccessTools.Method(typeof(AIHeloTransportState), "ManageLanding"));
+
+    // ChooseMission can order an immediate return to base for a loaded station whose
+    // definition it doesn't recognize. Bind our station before that first state change.
+    internal static bool BeginAssignedRun(AIHeloTransportState state, Aircraft aircraft, ref WeaponStation station)
+    {
+        if (Instance == null || aircraft == null || aircraft.disabled || aircraft.Player != null
+            || !Instance.assignedMissions.TryGetValue(aircraft, out CargoMission mission)
+            || mission.Cancelled || !mission.TargetOverrideActive || mission.NavalTarget != null
+            || !TrySelectNextCargoWeapon(aircraft, out WeaponStation loaded, out _))
+        {
+            return false;
+        }
+
+        station = loaded;
+        mission.LastLandingCheck = float.NegativeInfinity;
+        mission.LastTransportOverrideFixedTime = float.NegativeInfinity;
+        return TryOverrideTransportTarget(state);
+    }
+
+    internal static bool FlyAssignedRoute(AIHeloTransportState state, Aircraft aircraft, ref float altitude)
+    {
+        if (Instance == null || aircraft == null || aircraft.disabled
+            || !Instance.assignedMissions.TryGetValue(aircraft, out CargoMission mission)
+            || aircraft.Player != null || !mission.TargetOverrideActive || mission.Cancelled || mission.NavalTarget != null
+            || StateDestinationField?.GetValue(state) is not GlobalPosition target)
+        {
+            return false;
+        }
+
+        float distance = CommanderGameAccess.HorizontalDistance(aircraft.transform.position, target.ToLocalPosition());
+        if (mission.Airdrop || mission.RouteTransitActive)
+        {
+            if (aircraft.IsAutoHoverEnabled())
+            {
+                aircraft.GetControlsFilter().SetAutoHover(false);
+            }
+
+            altitude = mission.Airdrop ? 200f : 80f;
+            if (mission.RouteTransitActive)
+            {
+                return true;
+            }
+
+            if (distance < 2000f && HasDeployableCargo(aircraft))
+            {
+                OpenCargoDoors(aircraft, mission);
+            }
+
+            if (aircraft.radarAlt >= 30f && distance < Mathf.Max(80f, aircraft.speed * 6f))
+            {
+                Instance.DeployNextAssignedCargo(state);
+            }
+        }
+        else
+        {
+            ManageLanding(state, distance);
+            if (distance < 100f && aircraft.radarAlt < 3f && aircraft.speed < 10f)
+            {
+                Instance.DeployNextAssignedCargo(state);
+            }
+        }
+
+        // RunTransportMode is replaced, so it cannot take us out of the delivery state.
+        if (mission.ReleasedCargoCount > 0 && !HasDeployableCargo(aircraft)
+            && !mission.CargoClearancePending && !mission.HoverUnload
+            && Time.timeSinceLevelLoad - mission.LastCargoReleasedAt > (mission.Airdrop ? 2f : 9f)
+            && PilotField?.GetValue(state) is Pilot pilot)
+        {
+            CloseCargoDoors(mission);
+            pilot.SwitchState(mission.Airdrop ? pilot.AIHeloCombatState : pilot.AIHeloTakeoffState);
+        }
+
+        return true;
+    }
 
     private static readonly FieldInfo? GroundVehicleParachuteField = AccessTools.Field(typeof(GroundVehicle), "parachuteSystem");
     private static readonly FieldInfo? ContainerParachuteField = AccessTools.Field(typeof(Container), "parachuteSystem");
@@ -67,7 +135,6 @@ internal sealed partial class CommanderSupplyHeliService : ICommanderActivate, I
         AccessTools.Field(typeof(PilotBaseState), "destination");
 
     private static readonly FieldInfo? WeaponHardpointField = AccessTools.Field(typeof(Weapon), "hardpoint");
-    private static readonly MethodInfo? MountedCargoRemoveMethod = AccessTools.Method(typeof(MountedCargo), "RemoveFromHardpoint");
     private static readonly FieldInfo? BayDoorOpenTimerField = AccessTools.Field(typeof(BayDoor), "openTimer");
     private static readonly FieldInfo? BayDoorOpenAmountField = AccessTools.Field(typeof(BayDoor), "openAmount");
     private static readonly FieldInfo? SwivelAircraftField = AccessTools.Field(typeof(SwivelDuctSystem), "aircraft");
@@ -320,10 +387,46 @@ internal sealed partial class CommanderSupplyHeliService : ICommanderActivate, I
 
     internal static void PrepareAssignedTerrainFlight(
         Autopilot autopilot,
-        GlobalPosition destination,
+        ref GlobalPosition destination,
         ref float altitudeHold,
-        bool followTerrain)
+        ref bool followTerrain)
     {
+        if (TryGetTransportRun(autopilot, out Aircraft? runAircraft, out CargoMission? run)
+            && !run!.Cancelled && run.NavalTarget == null && runAircraft!.Player == null)
+        {
+            // The game's followTerrain flag depends on enemy range, unrelated to our flight path.
+            followTerrain = true;
+            float order = CommanderAirCommandService.Instance?.GetMissionAltitude(runAircraft) ?? 0f;
+            float minimum = runAircraft.GetAircraftParameters().minimumRadarAlt;
+            float cruise = order < 0f ? minimum : order > 0f ? order
+                : run.TerrainClearanceMeters > 0f ? run.TerrainClearanceMeters
+                : run.Airdrop ? 200f : 100f;
+            Vector3 leg = destination - runAircraft.GlobalPosition();
+            leg.y = 0f;
+            if (run.Airdrop && !run.RouteTransitActive && leg.magnitude < 1200f)
+            {
+                cruise = Mathf.Max(cruise, 60f);
+                // Fly through the drop instead of braking to hover over it.
+                Vector3 track = runAircraft.rb.linearVelocity;
+                track.y = 0f;
+                bool passing = leg.magnitude < 60f || (run.ReleasedCargoCount > 0 && Vector3.Dot(leg, track) < 0f);
+                Vector3 direction = passing ? track : leg;
+                if (direction.sqrMagnitude > 1f)
+                {
+                    destination = runAircraft.GlobalPosition() + direction.normalized * 2500f;
+                }
+            }
+
+            if (!run.Airdrop && !run.RouteTransitActive)
+            {
+                cruise = Mathf.Min(cruise, 45f + Mathf.Max(0f, leg.magnitude - 500f) * 0.1f);
+            }
+
+            altitudeHold = Mathf.Max(minimum, cruise);
+            HoldCargoRunCruiseClearance(autopilot, destination, ref altitudeHold, followTerrain);
+            return;
+        }
+
         HoldCargoRunCruiseClearance(autopilot, destination, ref altitudeHold, followTerrain);
         if (Instance == null
             || !Instance.terrainClearanceAutopilots.TryGetValue(autopilot, out float clearance))
@@ -1041,10 +1144,10 @@ internal sealed partial class CommanderSupplyHeliService : ICommanderActivate, I
             return false;
         }
 
-        MountedCargo[] mountedCargo = mount.prefab.GetComponentsInChildren<MountedCargo>(true);
+        UnitDefinition[] mountedCargo = GetMountCargo(mount);
         for (int i = 0; i < mountedCargo.Length; i++)
         {
-            UnitDefinition? cargoDefinition = mountedCargo[i]?.cargo;
+            UnitDefinition? cargoDefinition = mountedCargo[i];
             Rearmer? rearmer = cargoDefinition?.unitPrefab != null
                 ? cargoDefinition.unitPrefab.GetComponentInChildren<Rearmer>(true)
                 : null;
@@ -1080,8 +1183,7 @@ internal sealed partial class CommanderSupplyHeliService : ICommanderActivate, I
             return false;
         }
 
-        MountedCargo? mountedCargo = mount.prefab.GetComponentInChildren<MountedCargo>(true);
-        definition = mountedCargo?.cargo;
+        definition = Array.Find(GetMountCargo(mount), item => item != null);
         return definition?.unitPrefab != null;
     }
 
@@ -1090,7 +1192,7 @@ internal sealed partial class CommanderSupplyHeliService : ICommanderActivate, I
     /// what the depot sells it for, live, so the Unit Prices profile reaches it. The depot sells no
     /// containers, so a load with a shelf is priced by the kilogram like a BUY.
     /// </summary>
-    private static float GetCargoCost(AircraftDefinition aircraft, Loadout? loadout)
+    internal static float GetCargoCost(AircraftDefinition aircraft, Loadout? loadout)
     {
         HardpointSet[]? sets = aircraft.unitPrefab != null
             ? aircraft.unitPrefab.GetComponent<Aircraft>()?.weaponManager?.hardpointSets
@@ -1101,12 +1203,21 @@ internal sealed partial class CommanderSupplyHeliService : ICommanderActivate, I
         }
 
         float cost = 0f;
-        for (int i = 0; i < loadout.weapons.Count && i < sets.Length; i++)
+        for (int i = 0; i < loadout.mounts.Count && i < sets.Length; i++)
         {
-            WeaponMount? mount = loadout.weapons[i];
+            WeaponMount? mount = loadout.mounts[i].WeaponMount;
             if (mount != null)
             {
-                cost += sets[i].hardpoints.Count * GetMountCargoCost(mount);
+                if (loadout.mounts[i].CargoLoad is CargoLoad payload)
+                {
+                    foreach (string key in payload.CarriedUnits)
+                    {
+                        if (Encyclopedia.Lookup.TryGetValue(key, out var item))
+                        {
+                            cost += sets[i].hardpoints.Count * GetCargoUnitCost(item);
+                        }
+                    }
+                }
             }
         }
 
@@ -1133,26 +1244,7 @@ internal sealed partial class CommanderSupplyHeliService : ICommanderActivate, I
 
     private static UnitDefinition[] GetMountCargo(WeaponMount mount)
     {
-        // The window asks every frame, and a prefab's cargo never changes.
-        if (!MountCargo.TryGetValue(mount, out UnitDefinition[] cargo))
-        {
-            List<UnitDefinition> found = new();
-            if (IsRuntimeCargoMount(mount) && mount.prefab != null)
-            {
-                foreach (MountedCargo item in mount.prefab.GetComponentsInChildren<MountedCargo>(true))
-                {
-                    if (item.cargo?.unitPrefab != null)
-                    {
-                        found.Add(item.cargo);
-                    }
-                }
-            }
-
-            cargo = found.ToArray();
-            MountCargo[mount] = cargo;
-        }
-
-        return cargo;
+        return MountCargo.TryGetValue(mount, out var cargo) ? cargo : Array.Empty<UnitDefinition>();
     }
 
     /// <summary>The profile's price wins for every load, whatever it would cost by default.</summary>
@@ -1384,10 +1476,7 @@ internal sealed partial class CommanderSupplyHeliService : ICommanderActivate, I
 
     private static Loadout CloneLoadout(Loadout source)
     {
-        return new Loadout
-        {
-            weapons = source.weapons != null ? new List<WeaponMount>(source.weapons) : new List<WeaponMount>(),
-        };
+        return source.Clone();
     }
 
     /// <summary>

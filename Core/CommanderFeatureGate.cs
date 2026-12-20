@@ -5,7 +5,7 @@ namespace GroundControlRts;
 
 internal static class CommanderFeatureGate
 {
-    /// <summary>The mission tag a map maker sets with the editor's "Ground Control RTS" toggle. A
+    /// <summary>The mission tag a map maker sets with the editor's "legally-distinct-control" toggle. A
     /// tag is the one place a mission file keeps a flag of ours through a save, and the mission
     /// picker already lists every tag as a filter.</summary>
     internal const string MissionTag = "GC RTS";

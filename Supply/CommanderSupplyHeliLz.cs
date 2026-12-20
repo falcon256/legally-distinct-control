@@ -47,7 +47,7 @@ internal sealed partial class CommanderSupplyHeliService
     private readonly System.Collections.Generic.List<Aircraft> runsGoingToReserve = new();
 
     private Aircraft? pendingLzAircraft;
-    private float nextFixedWingDropAt;
+
     private float nextFixedWingTickAt;
     private float nextLaunchLogAt;
 
@@ -190,6 +190,9 @@ internal sealed partial class CommanderSupplyHeliService
 
         mission.ApproachRoute.Add(point);
         mission.RoutePlanned = true;
+        mission.LastLandingCheck = float.NegativeInfinity;
+        mission.NextHoverClearanceAt = 0f;
+        mission.HoverUnload = false;
         mission.LastTransportOverrideFixedTime = float.NegativeInfinity;
         if (mission.FixedWing)
         {
@@ -255,6 +258,8 @@ internal sealed partial class CommanderSupplyHeliService
     private static void RestartCargoApproach(CargoMission mission)
     {
         mission.TargetOverrideActive = true;
+        mission.Initialized = false;
+        mission.RejectedTouchdowns = 0;
         mission.ApproachRoute.Clear();
         mission.ApproachRouteIndex = 0;
         mission.RoutePlanned = false;
@@ -270,6 +275,9 @@ internal sealed partial class CommanderSupplyHeliService
         mission.LastLzDistance = float.PositiveInfinity;
 
         // Forces the next AIHeloTransportState pass to recompute rather than reuse its 3 s cache.
+        mission.LastLandingCheck = float.NegativeInfinity;
+        mission.NextHoverClearanceAt = 0f;
+        mission.HoverUnload = false;
         mission.LastTransportOverrideFixedTime = float.NegativeInfinity;
     }
 
@@ -323,6 +331,11 @@ internal sealed partial class CommanderSupplyHeliService
         }
 
         RestartCargoApproach(mission);
+        if (!mission.FixedWing && aircraft.pilots is { Length: > 0 } && aircraft.pilots[0] is Pilot pilot)
+        {
+            pilot.flightInfo.LastCargoDelivery = 0f;
+        }
+
         if (mission.FixedWing)
         {
             SteerFixedWingToLz(aircraft, mission);
@@ -436,7 +449,6 @@ internal sealed partial class CommanderSupplyHeliService
     private void TickFixedWingDrops()
     {
         if (assignedMissions.Count == 0
-            || Time.timeSinceLevelLoad < nextFixedWingDropAt
             || !CommanderScheduler.IsDue(ref nextFixedWingTickAt, 0.25f))
         {
             return;
@@ -501,7 +513,12 @@ internal sealed partial class CommanderSupplyHeliService
                 aircraft.transform.position, mission.Target.ToLocalPosition());
             float previousDistance = mission.LastLzDistance;
             mission.LastLzDistance = distance;
-            if (distance > dropRadius)
+            if (distance < Mathf.Max(2000f, aircraft.speed * 10f))
+            {
+                OpenCargoDoors(aircraft, mission);
+            }
+
+            if (distance > dropRadius || Time.timeSinceLevelLoad < mission.NextCargoReleaseAt)
             {
                 continue;
             }
@@ -517,18 +534,16 @@ internal sealed partial class CommanderSupplyHeliService
                 continue;
             }
 
-            OpenCargoDoors(aircraft, mission);
-            aircraft.weaponManager.currentWeaponStation = station;
-            cargoWeapon.Fire(aircraft, null!, aircraft.rb.velocity, station, default);
-            station.UpdateLastFired(1);
-            mission.ReleasedCargoCount++;
-            mission.LastCargoReleasedAt = Time.timeSinceLevelLoad;
-            nextFixedWingDropAt = Time.timeSinceLevelLoad + FixedWingDropIntervalSeconds;
+            if (!TryReleaseLoad(aircraft, station, cargoWeapon, mission))
+            {
+                continue;
+            }
+
+            mission.NextCargoReleaseAt = Time.timeSinceLevelLoad + FixedWingDropIntervalSeconds;
             CommanderPlugin.Log.LogInfo(
                 $"{CommanderGameAccess.GetUnitLabel(aircraft)} dropped load {mission.ReleasedCargoCount} "
                     + $"of {mission.ExpectedCargoLoads} on its LZ from {aircraft.radarAlt:0} m "
                     + $"at {aircraft.speed:0} m/s.");
-            break;
         }
 
         for (int i = 0; i < completedFixedWingRuns.Count; i++)

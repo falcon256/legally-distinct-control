@@ -368,11 +368,11 @@ internal sealed partial class CommanderEnemyCommanderService
         return definition.vehicleType == VehicleType.ART
             && Instance != null
             && depot != null
-            && depot.NetworkHQ != null
-            && Instance.states.TryGetValue(depot.NetworkHQ, out CommanderState state)
+            && depot.HQ != null
+            && Instance.states.TryGetValue(depot.HQ, out CommanderState state)
             && state.ArtilleryDepot != null
-            && !state.ArtilleryDepot.disabled
-            && state.ArtilleryDepot.NetworkHQ == depot.NetworkHQ
+            && !state.ArtilleryDepot.Disabled
+            && state.ArtilleryDepot.HQ == depot.HQ
             && !ReferenceEquals(state.ArtilleryDepot, depot)
             && CanField(state.ArtilleryDepot, definition);
     }
@@ -398,11 +398,11 @@ internal sealed partial class CommanderEnemyCommanderService
         return definition.vehicleType == VehicleType.R_SAM
             && Instance != null
             && depot != null
-            && depot.NetworkHQ != null
-            && Instance.states.TryGetValue(depot.NetworkHQ, out CommanderState state)
+            && depot.HQ != null
+            && Instance.states.TryGetValue(depot.HQ, out CommanderState state)
             && state.SamDepot != null
-            && !state.SamDepot.disabled
-            && state.SamDepot.NetworkHQ == depot.NetworkHQ
+            && !state.SamDepot.Disabled
+            && state.SamDepot.HQ == depot.HQ
             && !ReferenceEquals(state.SamDepot, depot)
             && IsSamSiteLauncher(definition)
             && CanField(state.SamDepot, definition);
@@ -419,8 +419,8 @@ internal sealed partial class CommanderEnemyCommanderService
             || IsSamSiteLauncher(definition)
             || Instance == null
             || depot == null
-            || depot.NetworkHQ == null
-            || !Instance.states.TryGetValue(depot.NetworkHQ, out CommanderState state)
+            || depot.HQ == null
+            || !Instance.states.TryGetValue(depot.HQ, out CommanderState state)
             || state.AirShortDepots.Count == 0
             || state.AirShortDepots.Contains(depot))
         {
@@ -432,7 +432,7 @@ internal sealed partial class CommanderEnemyCommanderService
         for (int i = 0; i < state.AirShortDepots.Count; i++)
         {
             VehicleDepot shortDepot = state.AirShortDepots[i];
-            if (shortDepot != null && !shortDepot.disabled && shortDepot.NetworkHQ == depot.NetworkHQ && CanField(shortDepot, definition))
+            if (shortDepot != null && !shortDepot.Disabled && shortDepot.HQ == depot.HQ && CanField(shortDepot, definition))
             {
                 return true;
             }
@@ -450,8 +450,8 @@ internal sealed partial class CommanderEnemyCommanderService
     {
         if (Instance == null
             || depot == null
-            || depot.NetworkHQ == null
-            || !Instance.states.TryGetValue(depot.NetworkHQ, out CommanderState state))
+            || depot.HQ == null
+            || !Instance.states.TryGetValue(depot.HQ, out CommanderState state))
         {
             return false;
         }
@@ -460,8 +460,8 @@ internal sealed partial class CommanderEnemyCommanderService
             : IsFireControlVehicle(definition) ? state.SiteFireControlDepot
             : null;
         return wanted != null
-            && !wanted.disabled
-            && wanted.NetworkHQ == depot.NetworkHQ
+            && !wanted.Disabled
+            && wanted.HQ == depot.HQ
             && !ReferenceEquals(wanted, depot)
             && CanField(wanted, definition);
     }
@@ -477,34 +477,34 @@ internal sealed partial class CommanderEnemyCommanderService
         if (capture == null
             || Instance == null
             || depot == null
-            || depot.NetworkHQ == null
+            || depot.HQ == null
             || IsAirDefence(definition)
             || IsSupplyVehicle(definition)
             || definition.vehicleType == VehicleType.ART
             || definition.vehicleType == VehicleType.RDR
             || IsFireControlVehicle(definition)
-            || ReferenceEquals(definition, CommanderGameAccess.FindRepairVehicleDefinition(depot.NetworkHQ))
-            || !Instance.states.TryGetValue(depot.NetworkHQ, out CommanderState state)
+            || ReferenceEquals(definition, CommanderGameAccess.FindRepairVehicleDefinition(depot.HQ))
+            || !Instance.states.TryGetValue(depot.HQ, out CommanderState state)
             || (state.WantsDefenceUnit && state.DefencePosts.Count > 0)
-            || !capture.IsRearDepot(depot.NetworkHQ, depot))
+            || !capture.IsRearDepot(depot.HQ, depot))
         {
             return false;
         }
 
-        List<(VehicleDepot, float)>? depots = CommanderBaseScope.DepotsOf(depot.NetworkHQ);
+        List<(VehicleDepot, float)>? depots = CommanderBaseScope.DepotsOf(depot.HQ);
         for (int i = 0; depots != null && i < depots.Count; i++)
         {
             VehicleDepot other = depots[i].Item1;
             if (other != null
-                && !other.disabled
+                && !other.Disabled
                 && CanField(other, definition)
                 && !HoldsAssaultAtIsland(other, definition)
-                && !capture.IsRearDepot(depot.NetworkHQ, other))
+                && !capture.IsRearDepot(depot.HQ, other))
             {
                 if (LoggedRearHolds.Add(depot))
                 {
                     CommanderPlugin.Log.LogInfo(
-                        $"{depot.NetworkHQ.faction.factionName}'s {depot.name} is behind the front: its assault vehicles roll out at {other.name} instead.");
+                        $"{depot.HQ.faction.factionName}'s {depot.name} is behind the front: its assault vehicles roll out at {other.name} instead.");
                 }
 
                 return true;
@@ -989,7 +989,7 @@ internal sealed partial class CommanderEnemyCommanderService
         for (int d = 0; d < depots.Count; d++)
         {
             VehicleDepot depot = depots[d].Item1;
-            if (depot != null && !depot.disabled && FastMath.InRange(depot.GlobalPosition(), centre, RecruitRadiusMeters))
+            if (depot != null && !depot.Disabled && FastMath.InRange(depot.attachedUnit.GlobalPosition(), centre, RecruitRadiusMeters))
             {
                 into.Add(depot);
             }
@@ -1005,9 +1005,9 @@ internal sealed partial class CommanderEnemyCommanderService
         for (int d = 0; d < depots.Count; d++)
         {
             VehicleDepot depot = depots[d].Item1;
-            if (depot != null && !depot.disabled)
+            if (depot != null && !depot.Disabled)
             {
-                float to = FastMath.Distance(depot.GlobalPosition(), site);
+                float to = FastMath.Distance(depot.attachedUnit.GlobalPosition(), site);
                 if (to < distance)
                 {
                     distance = to;

@@ -176,7 +176,7 @@ internal sealed partial class CommanderEconomyService
                 continue;
             }
 
-            building.NetworkunitName = GetMissionLabel(kind);
+            building.unitName = GetMissionLabel(kind);
             CommanderPlugin.Log.LogInfo($"Mission building '{building.UniqueName}' is a {GetMissionLabel(kind)}.");
             builtUnits.Add(building);
             if (kind == CommanderBuildKind.NavalDock)

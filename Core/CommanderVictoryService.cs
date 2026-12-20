@@ -77,8 +77,7 @@ internal sealed class CommanderVictoryService : ICommanderTickPersistent, IComma
                 return;
             }
 
-            // The Leviathan's army holds bases only while it is winning; losing them all is no defeat.
-            if (hq == null || !hq.IsServer || hq.faction == null || CommanderLeviathanDeepService.IsDeep(hq)
+            if (hq == null || !hq.IsServer || hq.faction == null
                 || CommanderFactionsBridge.IsEliminated(hq))
             {
                 continue;
@@ -86,7 +85,7 @@ internal sealed class CommanderVictoryService : ICommanderTickPersistent, IComma
 
             // the Deep wins only by taking every base and
             // carrier the players hold, never because they are out of units for a moment.
-            if (!CommanderLeviathanService.IsLeviathanMission && RanOutOfUnits(hq))
+            if (RanOutOfUnits(hq))
             {
                 if (KnockOut(hq, "has no fighting units left"))
                 {

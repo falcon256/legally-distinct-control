@@ -101,8 +101,8 @@ internal sealed partial class CommanderAirCommandService
 
         loadout = WithDeckHook(airbase, definition, loadout);
         bool allowed = hangar != null
-            ? hangar.TrySpawnAircraft(null!, definition, livery, loadout, fuel).Allowed
-            : airbase.TrySpawnAircraft(null!, definition, livery, loadout, fuel).Allowed;
+            ? hangar.TrySpawnAircraft(null!, definition, livery, loadout, null!, fuel).Allowed
+            : airbase.TrySpawnAircraft(null!, definition, livery, loadout, null!, fuel).Allowed;
         if (!allowed)
         {
             return RefuseAiLaunch(hq, airbase, definition, "the hangar refused the spawn");
@@ -165,18 +165,18 @@ internal sealed partial class CommanderAirCommandService
             || set < 0
             || definition.aircraftParameters?.verticalLanding != false
             || !airbase.TryGetAttachedUnit(out _)
-            || (set < loadout.weapons.Count && ReferenceEquals(loadout.weapons[set], hook)))
+            || (set < loadout.mounts.Count && ReferenceEquals(loadout.mounts[set].WeaponMount, hook)))
         {
             return loadout!;
         }
 
-        Loadout hooked = new() { weapons = new List<WeaponMount>(loadout.weapons) };
-        while (hooked.weapons.Count <= set)
+        Loadout hooked = loadout.Clone();
+        while (hooked.mounts.Count <= set)
         {
-            hooked.weapons.Add(null!);
+            hooked.mounts.Add(Loadout.Mount.Empty);
         }
 
-        hooked.weapons[set] = hook!;
+        hooked.mounts[set] = new Loadout.Mount(hook!);
         return hooked;
     }
 
@@ -249,7 +249,7 @@ internal sealed partial class CommanderAirCommandService
         for (int i = 0; i < sets.Length; i++)
         {
             WeaponMount? hook = hooked ? null : sets[i].weaponOptions?.Find(static mount => mount != null && mount.info?.sling == true);
-            loadout.weapons.Add(hook!);
+            loadout.mounts.Add(new Loadout.Mount(hook!));
             hooked |= hook != null;
         }
 
@@ -332,9 +332,9 @@ internal sealed partial class CommanderAirCommandService
         }
 
         bool hook = false;
-        for (int i = 0; i < loadout.weapons.Count; i++)
+        for (int i = 0; i < loadout.mounts.Count; i++)
         {
-            WeaponInfo? info = loadout.weapons[i]?.info;
+            WeaponInfo? info = loadout.mounts[i].WeaponMount?.info;
             if (info != null && (info.cargo || info.troops))
             {
                 // Rescue or transport, never both: a cargo bay aboard is a transport.

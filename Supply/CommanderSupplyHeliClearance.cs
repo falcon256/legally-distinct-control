@@ -18,7 +18,7 @@ internal sealed partial class CommanderSupplyHeliService
     private const float HoverObstacleClearanceMeters = 20f;
     private const float ClearanceFinalMeters = 40f;
     private const float ClearanceStepMeters = 20f;
-    private const float CruiseLookAheadSeconds = 10f;
+    private const float CruiseLookAheadSeconds = 15f;
 
     /// <summary>About 6 deg across the airframe: at 12 deg a Tarantula unloaded, slid and rolled over.</summary>
     private const float LevelTolerancePerMeter = 0.1f;
@@ -190,7 +190,7 @@ internal sealed partial class CommanderSupplyHeliService
 
             mission.RejectedTouchdowns++;
             DestinationSlopeField.SetValue(destination, 90f);
-            UpdateTouchdownPointMethod.Invoke(destination, new object[] { 150f, aircraft });
+            UpdateTouchdownPointMethod.Invoke(destination, new object[] { mission.Target, mission.Target, 150f, aircraft });
         }
     }
 
@@ -242,6 +242,25 @@ internal sealed partial class CommanderSupplyHeliService
         if (length > 0f)
         {
             Vector3 step = flat.normalized;
+            Vector3 track = aircraft.rb.linearVelocity;
+            track.y = 0f;
+            if (maxDistance < float.MaxValue && track.sqrMagnitude > 100f
+                && Vector3.Dot(step, track.normalized) < 0.995f)
+            {
+                // Across a turn the nose can already point clear while momentum carries us into a ridge.
+                float drift = Mathf.Min(maxDistance, track.magnitude * 7f);
+                for (float d = ClearanceStepMeters; d <= drift; d += ClearanceStepMeters)
+                {
+                    Vector3 sample = from + track.normalized * d;
+                    sample.y = Datum.LocalSeaY + 5000f;
+                    if (Physics.SphereCast(sample, ScanRadiusMeters, Vector3.down, out RaycastHit obstacle,
+                        10000f, PhysicsLayers.StaticsMask | PhysicsLayers.ShipsMask, QueryTriggerInteraction.Ignore))
+                    {
+                        top = Mathf.Max(top, obstacle.point.ToGlobalPosition().y + StructureMarginMeters);
+                    }
+                }
+            }
+
             for (float d = 0f; d <= length; d += ClearanceStepMeters)
             {
                 Vector3 sample = from + (step * d);
